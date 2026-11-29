@@ -95,10 +95,10 @@ class DatabaseGuildMixin:
 
     def guild_role_v0926(self, clan_id, role_key):
         if str(role_key)=="leader":
-            return {"role_key":"leader","name":"Lider","priority":1000,"withdraw_money":1,"withdraw_items":1,"invite":1,"kick":1}
+            return {"role_key":"leader","name":"Lider","priority":1000,"withdraw_money":1,"withdraw_items":1,"invite":1,"kick":1,"upgrade_guild":1,"upgrade_hall":1,"upgrade_buildings":1,"upgrade_city":1,"summon_boss":1}
         self.ensure_guild_default_roles_v0926(clan_id)
         return self.conn.execute(
-            "SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick FROM player_clan_roles WHERE clan_id=? AND role_key=?",
+            "SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick,upgrade_guild,upgrade_hall,upgrade_buildings,upgrade_city,summon_boss FROM player_clan_roles WHERE clan_id=? AND role_key=?",
             (int(clan_id),str(role_key)),
         ).fetchone()
 
@@ -106,7 +106,7 @@ class DatabaseGuildMixin:
         self.ensure_guild_default_roles_v0926(clan_id)
         norm=normalize_lookup_text(query)
         rows=self.conn.execute(
-            "SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick FROM player_clan_roles WHERE clan_id=?",
+            "SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick,upgrade_guild,upgrade_hall,upgrade_buildings,upgrade_city,summon_boss FROM player_clan_roles WHERE clan_id=?",
             (int(clan_id),),
         ).fetchall()
         exact=[r for r in rows if normalize_lookup_text(r["name"])==norm or normalize_lookup_text(r["role_key"])==norm]

@@ -94,6 +94,9 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         self.published_world_content = PublishedWorldContent(self.db)
         self.world = World()
         self.sessions = set()
+        self._stopping_v11687 = False
+        self._client_tasks_v11687 = {}
+        self._shutdown_errors_v11687 = []
         # v116.00.45: notification, not a periodic polling task. Only a real
         # player who has entered the world wakes autonomous monster movement.
         self._players_present_v11645 = asyncio.Event()
@@ -563,6 +566,52 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
                     file=sys.stderr, flush=True,
                 )
 
+    def accept_client_v11687(self, reader, writer):
+        # Synchronous callback registers even connections waiting for login or
+        # rejected at the player limit, before any coroutine can run.
+        if self._stopping_v11687:
+            writer.transport.abort()
+            return
+        task = asyncio.create_task(self.handle_client(reader, writer))
+        self._client_tasks_v11687[task] = (reader, writer)
+        task.add_done_callback(self.client_done_v11687)
+
+    def client_done_v11687(self, task):
+        entry = self._client_tasks_v11687.pop(task, None)
+        if entry is not None:
+            entry[1].transport.abort()  # also covers failure before Session construction
+        if task.cancelled():
+            if self._stopping_v11687:
+                self._shutdown_errors_v11687.append('cancelled session')
+            return
+        exc = task.exception()
+        if exc is not None:
+            print(f'[SESSION CLOSE ERROR] {type(exc).__name__}: {exc}', flush=True)
+            if self._stopping_v11687:
+                self._shutdown_errors_v11687.append(type(exc).__name__)
+
+    async def shutdown_clients_v11687(self, server, background_tasks):
+        from network.shutdown_v11687 import disconnect_clients
+        self._stopping_v11687 = True
+        server.close()  # do NOT await wait_closed/serve_forever yet
+        print('STOP: nowe polaczenia zablokowane; zatrzymuje zadania swiata.', flush=True)
+        for task in background_tasks:
+            task.cancel()
+        results = await asyncio.gather(*background_tasks, return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException) and not isinstance(result, asyncio.CancelledError):
+                self._shutdown_errors_v11687.append(type(result).__name__)
+        print(f'STOP: rozlaczanie TCP i zapis sesji ({len(self._client_tasks_v11687)}).', flush=True)
+        await disconnect_clients(self._client_tasks_v11687)
+        # Only now can asyncio.Server.wait_closed finish on Python 3.12+.
+        await server.wait_closed()
+        if self._shutdown_errors_v11687:
+            raise RuntimeError('STOP: bledy zamkniecia sesji/zadan: ' + ', '.join(self._shutdown_errors_v11687))
+        self.db.conn.commit()
+        if self.db.conn.in_transaction:
+            raise RuntimeError('STOP: pozostala otwarta transakcja SQLite')
+        print('STOP: sesje zakonczone; SQLite zapisane; nasluch zamkniety.', flush=True)
+
     async def handle_client(self, reader, writer):
         from core.bootstrap_economy_professions import MAX_CLIENTS
         import asyncio  # canonical current dependency
@@ -575,9 +624,12 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
                     DEFAULT_TEXT_ENCODING
                 )
             )
-            await writer.drain()
-            writer.close()
-            await writer.wait_closed()
+            from network.shutdown_v11687 import close_writer
+            try:
+                await asyncio.wait_for(writer.drain(), timeout=2)
+            except (OSError, asyncio.TimeoutError):  # AUDIT_INTENTIONAL_PASS: rejected peer cannot block server
+                pass
+            await close_writer(writer)
             return
         session = Session(self, reader, writer)
         # v116.00.64: enable uncapped direct XP for login/enter_world as well.
@@ -622,8 +674,10 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
             except Exception:  # AUDIT_INTENTIONAL_PASS: broken client connection may prevent final error message
                 pass
         finally:
-            await session.close()
-            self.sessions.discard(session)
+            try:
+                await session.close()
+            finally:
+                self.sessions.discard(session)
 
     async def performance_watchdog_v11320(self):
         """Observe event-loop starvation without touching gameplay or DB."""
@@ -651,9 +705,9 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         from data.rooms import ROOMS  # canonical current dependency
         boot_socket = take_boot_socket()
         if boot_socket is not None:
-            server = await asyncio.start_server(self.handle_client, sock=boot_socket)
+            server = await asyncio.start_server(self.accept_client_v11687, sock=boot_socket)
         else:
-            server = await asyncio.start_server(self.handle_client, HOST, PORT)
+            server = await asyncio.start_server(self.accept_client_v11687, HOST, PORT)
         addresses = ", ".join(str(sock.getsockname()) for sock in server.sockets or [])
         print(f"Soulbound v{VERSION} World Core nasłuchuje: {addresses}", flush=True)
         print(f"HOST={HOST}", flush=True)
@@ -677,46 +731,24 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # v115: only persisted and due Fame rewards, completely audio-optional.
         from systems.v115.fame_online_scheduler import fame_online_scheduler_v115
         fame_v115_task = asyncio.create_task(fame_online_scheduler_v115(self))
+        background = (wander_task, xp_event_task, latency_task, fame_v115_task)
+        serve_task = asyncio.create_task(server.serve_forever())
+        stop_task = asyncio.create_task(stop_event.wait()) if control is not None else None
         try:
-            async with server:
-                if control is None:
-                    await server.serve_forever()
-                else:
-                    serve_task = asyncio.create_task(server.serve_forever())
-                    stop_task = asyncio.create_task(stop_event.wait())
-                    try:
-                        completed, _ = await asyncio.wait(
-                            (serve_task, stop_task), return_when=asyncio.FIRST_COMPLETED
-                        )
-                        if serve_task in completed:
-                            await serve_task  # Do not hide unexpected server failure.
-                        else:
-                            print('Soulbound: zamykanie serwera na zlecenie STOP_Soulbound.bat.', flush=True)
-                            serve_task.cancel()
-                            try:
-                                await serve_task
-                            except asyncio.CancelledError:  # AUDIT_INTENTIONAL_PASS: normal shutdown
-                                pass
-                            for session in tuple(self.sessions):
-                                try:
-                                    await asyncio.wait_for(session.close(), timeout=10)
-                                except Exception as exc:
-                                    print('Soulbound: nieudany zapis lub zamkniecie sesji: '
-                                          + repr(exc), flush=True)
-                            self.db.conn.commit()
-                            print('Soulbound: zakonczenie sesji i zapis SQLite zakonczone.', flush=True)
-                    finally:
-                        for task in (serve_task, stop_task):
-                            if not task.done():
-                                task.cancel()
-                        await asyncio.gather(serve_task, stop_task, return_exceptions=True)
+            # asyncio.wait does not cancel serve_forever on outer cancellation.
+            watched = (serve_task, stop_task) if stop_task is not None else (serve_task,)
+            completed, _ = await asyncio.wait(watched, return_when=asyncio.FIRST_COMPLETED)
+            if serve_task in completed:
+                await serve_task
+            else:
+                print('Soulbound: zamykanie serwera na zlecenie STOP_Soulbound.bat.', flush=True)
         finally:
-            if control is not None:
-                await control.close()
-            for task in (wander_task, xp_event_task, latency_task, fame_v115_task):
-                task.cancel()
-            for task in (wander_task, xp_event_task, latency_task, fame_v115_task):
-                try:
-                    await task
-                except asyncio.CancelledError:  # AUDIT_INTENTIONAL_PASS: normal server shutdown task cancellation
-                    pass
+            try:
+                await self.shutdown_clients_v11687(server, background)
+            finally:
+                for task in (serve_task, stop_task):
+                    if task is not None and not task.done():
+                        task.cancel()
+                await asyncio.gather(*(t for t in (serve_task, stop_task) if t is not None), return_exceptions=True)
+                if control is not None:
+                    await control.close()

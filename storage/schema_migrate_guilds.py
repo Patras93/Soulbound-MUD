@@ -20,6 +20,11 @@ def migrate_guild_schema(self, V0926_GUILD_DEFAULT_ROLES, V0927_GUILD_CONTRACTS)
             PRIMARY KEY(clan_id,role_key), UNIQUE(clan_id,name)
         )
     """)
+    # New delegated permissions are opt-in, including for old custom roles.
+    _role_cols = {row['name'] for row in self.conn.execute('PRAGMA table_info(player_clan_roles)')}
+    for _permission in ("upgrade_guild", "upgrade_hall", "upgrade_buildings", "upgrade_city", "summon_boss"):
+        if _permission not in _role_cols:
+            self.conn.execute(f"ALTER TABLE player_clan_roles ADD COLUMN {_permission} INTEGER NOT NULL DEFAULT 0")
     for _grow in self.conn.execute("SELECT id FROM player_clans").fetchall():
         _gid=int(_grow["id"])
         for _key,_data in V0926_GUILD_DEFAULT_ROLES.items():

@@ -32,9 +32,8 @@ class LocalControlV1603:
             pass
         if self.alternate is not None:
             try:
-                if os.name == 'nt':
-                    from windows_runtime_state import remove_matching
-                    remove_matching(self.alternate, 'token', self.token, root=Path(__file__).resolve().parents[1])
+                from windows_runtime_state import remove_matching
+                remove_matching(self.alternate, 'token', self.token, root=Path(__file__).resolve().parents[1])
             except OSError as exc:
                 print(f'Soulbound Windows: nie usunieto pomocniczego sterowania: {exc}', flush=True)
 
@@ -61,20 +60,19 @@ async def start_control_v1603(stop_event):
             else:
                 writer.write(b'ZATRZYMYWANIE\n')
                 stop_event.set()
-            await writer.drain()
+            await asyncio.wait_for(writer.drain(), timeout=2)
         except (OSError, asyncio.TimeoutError, ValueError):  # AUDIT_INTENTIONAL_PASS: invalid control requests are rejected
             pass
         finally:
-            writer.close()
-            try:
-                await writer.wait_closed()
-            except OSError:  # AUDIT_INTENTIONAL_PASS: client disconnected after response
-                pass
+            from network.shutdown_v11687 import close_writer
+            await close_writer(writer)
 
     service = await asyncio.start_server(handle_client, host='127.0.0.1', port=0)
     port = int(service.sockets[0].getsockname()[1])
     metadata = {'version': 1, 'pid': os.getpid(), 'port': port, 'token': token,
                 'root': str(Path(__file__).resolve().parents[1])}
+    if os.environ.get('SOULBOUND_STOP_RESULT_REQUIRED') == '1':
+        metadata['stop_result_required'] = True
     supervisor_pid = os.environ.get('SOULBOUND_SUPERVISOR_PID', '')
     supervisor_run_id = os.environ.get('SOULBOUND_SUPERVISOR_RUN_ID', '')
     if supervisor_pid.isdecimal() and len(supervisor_run_id) >= 32:
@@ -95,9 +93,8 @@ async def start_control_v1603(stop_event):
     alternate = Path(fallback_filename).resolve() if fallback_filename else None
     if alternate is not None and alternate != path:
         try:
-            if os.name == 'nt':
-                from windows_runtime_state import write_state
-                write_state(alternate, metadata)
+            from windows_runtime_state import write_state
+            write_state(alternate, metadata)
         except OSError as exc:
             print(f'Soulbound Windows: pomocniczy plik sterowania niedostepny: {exc}', flush=True)
             alternate = None

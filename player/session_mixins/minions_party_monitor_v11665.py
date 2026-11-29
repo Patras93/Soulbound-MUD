@@ -24,6 +24,18 @@ class SessionMinionsPartyMonitorV11665Mixin:
         if parts:
             action = self.normalize_description_query(parts[0])
             value = parts[1] if len(parts) > 1 else ''
+            if action in ('utworz', 'utwurz', 'zaloz', 'stworz', 'create'):
+                if value:
+                    await self.send('Użycie: druzyna utworz (bez argumentów).')
+                    return
+                if not self.remote_party_online_v11679(self) or self.current_hp <= 0 or self.is_downed_v0371():
+                    await self.send('Aby utworzyć drużynę, musisz być zalogowany i żywy.')
+                    return
+                created = await self.create_party()
+                if created:
+                    self.remote_party_requests_v11679()
+                    await self.send('Twoja drużyna jest widoczna w druzyny już od jednej osoby. Inni gracze mogą wysłać prośbę z dowolnej lokacji.')
+                return created
             if action in ('dolacz', 'join') and value:
                 return await self.request_remote_party_v11679(value)
             if action in ('akceptuj', 'zaakceptuj', 'przyjmij', 'accept', 'odrzuc', 'odmow', 'decline') and value:
@@ -37,7 +49,7 @@ class SessionMinionsPartyMonitorV11665Mixin:
                     await row[1].send(f'{self.character.name} anuluje prośbę o dołączenie.')
                 return
             if action in ('pomoc', 'komendy', 'help'):
-                await self.send('druzyny — aktywne drużyny; druzyna dolacz <numer/lider>; druzyna prosby; '
+                await self.send('druzyna utworz — załóż drużynę nawet samodzielnie; druzyny — aktywne drużyny; druzyna dolacz <numer/lider>; druzyna prosby; '
                                 'druzyna akceptuj/odrzuc <gracz>; druzyna anuluj. Bez argumentu dolacz przyjmuje zaproszenie.')
         return await super().handle_party(args)
 
@@ -74,7 +86,7 @@ class SessionMinionsPartyMonitorV11665Mixin:
         rows = self.remote_party_list_v11679()
         self.remote_party_list_context_v11679 = rows
         if not rows:
-            await self.send('DRUŻYNY: brak aktywnych drużyn z liderem online.')
+            await self.send('DRUŻYNY: brak aktywnych drużyn z liderem online. Wpisz druzyna utworz, aby założyć jednoosobową drużynę.')
             return
         lines = ['DRUŻYNY — aktywne drużyny:']
         for index, (leader, members) in enumerate(rows, 1):
@@ -84,7 +96,7 @@ class SessionMinionsPartyMonitorV11665Mixin:
             lines.append(f'{index}. Lider: {leader.character.name}. {len(members)}/{capacity} graczy; {room}.'
                          + (' Drużyna pełna.' if len(members) >= capacity else '')
                          + (f' Cel: {goal}.' if goal else ''))
-        lines.append('Dołączenie: druzyna dolacz <numer lub nazwa lidera>.')
+        lines.append('Utworzenie: druzyna utworz. Dołączenie: druzyna dolacz <numer lub nazwa lidera>.')
         await self.send('\r\n'.join(lines))
 
     async def request_remote_party_v11679(self, value):

@@ -105,7 +105,8 @@ def authenticated_stop(found: list[tuple[Path, dict]], launcher: dict) -> dict:
             with socket.create_connection(('127.0.0.1', int(metadata['port'])), timeout=4) as connection:
                 connection.settimeout(6)
                 connection.sendall(('STOP ' + str(metadata['token']) + '\n').encode('ascii'))
-                reply = connection.recv(128).decode('ascii', 'replace').strip()
+                with connection.makefile('rb') as stream:
+                    reply = stream.readline(128).decode('ascii', 'replace').strip()
             if reply == 'ZATRZYMYWANIE':
                 return metadata
         except (OSError, ValueError, UnicodeError):
@@ -120,6 +121,17 @@ def finished(control: dict, launcher: dict, watch: dict) -> bool:
     # The original port must be free; never overwrite game code while another
     # process occupies it, even if the old Soulbound already exited.
     return not port_open(4000)
+
+
+def verified_result(control: dict) -> bool:
+    if not control.get('stop_result_required'):
+        return True  # compatibility with the deployed older server
+    for directory in (LOGS, ALT):
+        data = read_state(directory / 'soulbound_stop_result.json')
+        if (same_root(data) and data.get('pid') == control.get('pid')
+                and data.get('token') == control.get('token')):
+            return data.get('code') == 0 and data.get('backup_ok') is True
+    return False
 
 
 def main() -> int:
@@ -150,6 +162,12 @@ def main() -> int:
                 requested = True
                 print('Soulbound: nadzorca oczekuje na restart; prosze o jego zatrzymanie.', flush=True)
             else:
+                # A repeated STOP cannot bypass a failed final backup/save.
+                for directory in (LOGS, ALT):
+                    result = read_state(directory / 'soulbound_stop_result.json')
+                    if same_root(result) and (result.get('code') != 0 or result.get('backup_ok') is not True):
+                        print('BLAD: ostatni STOP nie ma poprawnego zapisu i koncowego backupu. Sprawdz logs\\serwer.log; aktualizacja zabroniona.', flush=True)
+                        return 4
                 print('Soulbound: serwer i nadzorca juz sa zatrzymane.', flush=True)
                 return 0
         else:
@@ -158,16 +176,24 @@ def main() -> int:
                 requested = True
             accepted = authenticated_stop(found, launcher)
             if not accepted:
-                if requested:
-                    undo_watchdog_request(watch)
-                print('BLAD: brak potwierdzenia STOP od serwera. Nie zatrzymano go na sile.', flush=True)
+                # Lost acknowledgement is ambiguous: do not re-enable an
+                # automatic restart if the server actually accepted STOP.
+                print('BLAD: brak potwierdzenia STOP od serwera. Nie zatrzymano go na sile; znacznik nadzorcy pozostaje.', flush=True)
                 return 3
             print('Soulbound: serwer potwierdzil STOP. Czekam na zapis SQLite i zamkniecie nadzorcy.', flush=True)
         started = time.monotonic()
+        next_report = started + 5
         while time.monotonic() - started < 135:
             if finished(accepted if found else {}, launcher, watch):
+                if found and not verified_result(accepted):
+                    print('BLAD: procesy zakonczyly prace, ale brak potwierdzenia poprawnego zapisu i koncowego backupu. Aktualizacja zabroniona.', flush=True)
+                    return 4
                 print('Soulbound: potwierdzono zakonczenie serwera, launchera i nadzorcy. Port 4000 wolny.', flush=True)
                 return 0
+            now = time.monotonic()
+            if now >= next_report:
+                print(f'STOP: czekam na zapis, backup lub wyjscie procesow ({int(now-started)} s).', flush=True)
+                next_report = now + 5
             time.sleep(.25)
         print('BLAD: nie wszystkie procesy zakonczyly prace lub port 4000 pozostaje zajety. Aktualizacja zabroniona.', flush=True)
         return 4

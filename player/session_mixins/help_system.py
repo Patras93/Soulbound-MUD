@@ -66,6 +66,7 @@ class SessionHelpSystemMixin(HelpHistoryV109Mixin, HelpSkillsV109Mixin):
                 "kryzysy / kryzys start|status|ratuj|odbierz - wielkie wydarzenia świata w 4 krainach",
                 "kariera [status|walka|profesje|rekordy|postep] — odczyt trwałych statystyk; osiagniecia postep — kolejne progi informacyjne",
                 "nawigacja [status|krok|okolica|cel <nazwa>|druzyna] — Nawigacja 2.0 dla NVDA",
+                "druzyna utworz — załóż jednoosobową drużynę; druzyny — lista; druzyna dolacz <lider/numer> — prośba o dołączenie na odległość",
                 "druzyna raport / zbiorka / trasa <cel|krok|off> — Party 4.0, koordynacja bez teleportacji",
                 "tp druzyna — lista członków i lokacji; tp <imię gracza> — powrót do wybranego członka, także dla lidera ze Świątyni. tp lider — powrót do lidera ze Świątyni lub z Krypty. Poza walką i bez omijania bram",
                 "tytuly / titles; tytul <nazwa> - lista i aktywny tytuł; Titles 2.0 dodaje tytuły za eksplorację, bossy, profesje, Kurierów i gildie; tytuły są prestiżowe i nie dają statystyk",

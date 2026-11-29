@@ -91,13 +91,13 @@ ULTIMATE60_STAGES = (
     ('KOMENDY - ROUTING, ALIASY, IZOLACJA',51,240),
     ('LOWCY I NAJEMNICY - ZALICZANIE',52,120),
     ('GŁĘBOKIE LOCHY - PRESJA I BALANS',53,120),
-    ('PORTALE DRUZYNY I CHECKPOINTY',54,180),
-    ('ZAMOWIENIA - RZECZYWISTE NAGRODY',55,180),
+    ('PORTALE DRUZYNY I CHECKPOINTY',54,330),
+    ('ZAMOWIENIA - RZECZYWISTE NAGRODY',55,330),
     ('AUTOMATYCZNA EKSPLORACJA - TRWALOSC',56,120),
-    ('ZADANIA KLASOWE - CYKL ODNOWY',57,180),
+    ('ZADANIA KLASOWE - CYKL ODNOWY',57,330),
     ('GILDIE - SKALOWANIE I KOSZTY',58,120),
     ('LECZENIE I PRZYWOLANIA W DRUZYNIE',59,120),
-    ('SQLITE KLON / MIGRACJA / PLUS 5000+ REGRESJI',60,240),
+    ('SQLITE KLON / MIGRACJA / PLUS 5000+ REGRESJI',60,360),
 )
 STAGES = STAGES + tuple((name, ('validation/predeploy_plus_gate_v2330.py' if number == 60 else
                           f'validation/predeploy_ultimate60_v2329.py --case {number}'), timeout)
@@ -311,6 +311,16 @@ def run_stage(path, env, deadline, say, *, root=None, stop_event=None):
 # Never blindly fill all logical threads: protect RAM and leave CPU for Windows,
 # NVDA, TCP child servers, the live Soulbound server and the filesystem cache.
 MAX_PARALLEL_WORKERS = 8
+# These four late gates each load the complete runtime/catalogue. Their
+# simultaneous cold starts can contend for CPU/RAM on Windows. Do not reduce
+# concurrency for unrelated short gates, and never charge queue time to a gate.
+LATE_RUNTIME_GATE_TITLES = frozenset((
+    'PORTALE DRUZYNY I CHECKPOINTY',
+    'ZAMOWIENIA - RZECZYWISTE NAGRODY',
+    'ZADANIA KLASOWE - CYKL ODNOWY',
+    'SQLITE KLON / MIGRACJA / PLUS 5000+ REGRESJI',
+))
+LATE_RUNTIME_GATE_CONCURRENCY = 2
 _MIB = 1024 * 1024
 
 
@@ -429,6 +439,7 @@ def run_parallel_stages(stages, say, *, phase='ETAP', staging_v106=False,
     results = [None] * len(stages)
     report_lock = threading.Lock()
     abort = threading.Event()  # first hard FAIL stops queued and running stages
+    late_runtime_slots = threading.BoundedSemaphore(LATE_RUNTIME_GATE_CONCURRENCY)
     # Five-client TCP and six-client TCP/boss gates use isolated worker copies,
     # scratch SQLite and separate localhost ports. On future releases they may
     # start before unrelated short audits. Historical releases retain their
@@ -460,6 +471,21 @@ def run_parallel_stages(stages, say, *, phase='ETAP', staging_v106=False,
                     results[index] = (title, 125)
                     pending.task_done()
                     continue
+                # Wait for the limited late-runtime slot BEFORE launching a
+                # process or starting its deadline. A different hard FAIL
+                # must still cancel any stage waiting here.
+                acquired = False
+                if title in LATE_RUNTIME_GATE_TITLES:
+                    while not abort.is_set():
+                        if late_runtime_slots.acquire(timeout=0.25):
+                            acquired = True
+                            break
+                    if not acquired or abort.is_set():
+                        if acquired:
+                            late_runtime_slots.release()
+                        results[index] = (title, 125)
+                        pending.task_done()
+                        continue
                 began = time.monotonic()
                 output_lines = []
                 try:
@@ -485,6 +511,12 @@ def run_parallel_stages(stages, say, *, phase='ETAP', staging_v106=False,
                     code = 99
                     output_lines.append('BLAD TESTERA: ' + type(exc).__name__ + ': ' + str(exc))
                     output_lines.append(traceback.format_exc().strip())
+                finally:
+                    # Publish failure before waking another waiting runtime gate.
+                    if code not in (0, 125):
+                        abort.set()
+                    if acquired:
+                        late_runtime_slots.release()
                 elapsed = time.monotonic() - began
                 # Keep each stage's messages together for human/NVDA readability.
                 with report_lock:

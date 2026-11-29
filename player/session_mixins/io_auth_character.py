@@ -421,11 +421,8 @@ class SessionIOAuthCharacterMixin:
                 await self.send("Do zobaczenia.")
             except Exception:  # AUDIT_INTENTIONAL_PASS: connection may already be gone while saying goodbye
                 pass
-            try:
-                self.writer.close()
-                await self.writer.wait_closed()
-            except Exception:  # AUDIT_INTENTIONAL_PASS: peer may already have closed the socket
-                pass
+            from network.shutdown_v11687 import close_writer
+            await close_writer(self.writer)
             self.closed = True
 
     async def login_flow(self):

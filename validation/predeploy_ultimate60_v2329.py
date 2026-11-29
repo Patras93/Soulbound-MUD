@@ -32,6 +32,9 @@ REGRESSIONS={
     59: ('PRZYWOLANIA I DRUZYNA - LECZENIE', 'validation.v1711_companion_healing', None),
 }
 
+FULL_RUNTIME_REGRESSION_TIMEOUTS = {54: 300, 55: 300, 57: 300}
+
+
 def regression(n):
     title,mod,script=REGRESSIONS[n]
     path=ROOT.joinpath(*mod.split('.')).with_suffix('.py')
@@ -50,8 +53,20 @@ def regression(n):
             result=subprocess.run(cmd,cwd=ROOT,env=env,stdin=subprocess.DEVNULL,
                 capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=220)
     else:
-        result=subprocess.run(cmd,cwd=ROOT,stdin=subprocess.DEVNULL,capture_output=True,
-                              text=True,encoding='utf-8',errors='replace',timeout=220)
+        timeout = FULL_RUNTIME_REGRESSION_TIMEOUTS.get(n, 220)
+        print(f'{title}: start izolowanej regresji; limit wewnetrzny {timeout} s', flush=True)
+        try:
+            result=subprocess.run(cmd,cwd=ROOT,stdin=subprocess.DEVNULL,capture_output=True,
+                                  text=True,encoding='utf-8',errors='replace',timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            # Python returns bytes for partial timeout output even in text mode.
+            # Keep the original failure; reveal the last reached boot/test step.
+            def decoded(value):
+                return value.decode('utf-8', 'replace') if isinstance(value, bytes) else (value or '')
+            partial=(decoded(exc.stdout)+'\n'+decoded(exc.stderr)).strip()
+            if partial:
+                print(partial[-11000:], flush=True)
+            raise AssertionError(f'{title}: regresja przekroczyla {timeout} s') from exc
     output=(result.stdout+'\n'+result.stderr).strip()
     if output:
         print(output[-11000:],flush=True)
@@ -61,6 +76,52 @@ def regression(n):
         raise AssertionError(f'{title}: tester nie wypisal wyniku, mozliwy pusty test')
     print(f'{title}: osobna regresja PASS',flush=True)
 
+
+# Only this explicit, additive migration is authorized. Existing values,
+# including permissions already present, must still match byte-for-byte.
+GUILD_PERMISSION_COLUMNS = frozenset(("upgrade_guild", "upgrade_hall", "upgrade_buildings", "upgrade_city", "summon_boss"))
+
+
+def guild_permission_migration_projection(conn, old_columns):
+    """Return original columns after checking each newly added permission.
+
+    Never ignore an existing permission or permit changes to original rows.
+    Other tables retain the original full-row comparison.
+    """
+    table = 'player_clan_roles'
+    old_names = [c[0] for c in old_columns]
+    info = {r[1]: tuple(r) for r in conn.execute('PRAGMA table_info(player_clan_roles)')}
+    added = set(info) - set(old_names)
+    expected = GUILD_PERMISSION_COLUMNS - set(old_names)
+    if added != expected or not set(old_names).issubset(info):
+        raise AssertionError('Nieautoryzowana zmiana kolumn rang gildii')
+    for name in sorted(added):
+        row = info[name]
+        if row[2].upper() != 'INTEGER' or row[3] != 1 or str(row[4]) != '0' or row[5] != 0:
+            raise AssertionError('Nieprawidlowa definicja nowego uprawnienia: '+name)
+        if conn.execute(f"SELECT 1 FROM {table} WHERE [{name}] IS NULL OR typeof([{name}]) != 'integer' OR [{name}] != 0 LIMIT 1").fetchone():
+            raise AssertionError('Nowe uprawnienie nie jest domyslnie wylaczone: '+name)
+    return old_names
+
+
+def snapshot(conn, projections=None):
+    tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    result={}
+    for table in sorted(tables):
+        identifier='"'+table.replace('"','""')+'"'
+        h=hashlib.sha256()
+        rows=0
+        # Comparison independent of rowid and naturally insensitive to row order.
+        items=[]
+        names = (projections or {}).get(table)
+        fields = '*' if names is None else ','.join('"'+name.replace('"','""')+'"' for name in names)
+        for values in conn.execute('SELECT '+fields+' FROM '+identifier):
+            items.append(repr(tuple(values)).encode('utf-8','backslashreplace'))
+        for item in sorted(items):
+            h.update(len(item).to_bytes(8,'big')+item)
+            rows+=1
+        result[table]=(rows,h.hexdigest())
+    return result
 
 def schema_and_data_preserved():
     """Backup the live DB read-only; migrate the clone with candidate code.
@@ -80,22 +141,6 @@ def schema_and_data_preserved():
                 raise AssertionError('Baza zrodlowa nie spelnia integrity_check')
             with closing(sqlite3.connect(path)) as dst:
                 src.backup(dst)
-        def snapshot(conn):
-            tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            result={}
-            for table in sorted(tables):
-                identifier='"'+table.replace('"','""')+'"'
-                h=hashlib.sha256()
-                rows=0
-                # Comparison independent of rowid and naturally insensitive to row order.
-                items=[]
-                for values in conn.execute('SELECT * FROM '+identifier):
-                    items.append(repr(tuple(values)).encode('utf-8','backslashreplace'))
-                for item in sorted(items):
-                    h.update(len(item).to_bytes(8,'big')+item)
-                    rows+=1
-                result[table]=(rows,h.hexdigest())
-            return result
         def schema_objects(conn):
             # Keep existing indexes/triggers/views and all existing column contracts.
             objects = { (kind, name): statement for kind, name, statement in
@@ -124,8 +169,12 @@ def schema_and_data_preserved():
             issues=d.conn.execute('PRAGMA foreign_key_check').fetchall()
             if issues:
                 raise AssertionError('Foreign keys po migracji: '+str(issues[:5]))
-            after=snapshot(d.conn)
             objects_after, columns_after = schema_objects(d.conn)
+            projections = {}
+            old_roles = columns_before.get('player_clan_roles')
+            if old_roles is not None:
+                projections['player_clan_roles'] = guild_permission_migration_projection(d.conn, old_roles)
+            after=snapshot(d.conn, projections)
             deleted_objects = sorted(k for k,v in objects_before.items()
                                      if objects_after.get(k) != v)
             broken_columns = sorted(table for table, cols in columns_before.items()
@@ -141,7 +190,7 @@ def schema_and_data_preserved():
                                      +str(lost[:12])+'; zmienione tabele: '+str(changed[:12]))
         finally:
             d.conn.close()
-    print(f'Migracja kopii SQLite: {len(before)} tabel, zachowane indeksy/triggery/widoki i kolumny, bez zmiany wierszy, FK PASS',flush=True)
+    print(f'Migracja kopii SQLite: {len(before)} tabel, zachowane indeksy/triggery/widoki i kolumny, bez zmiany istniejacych wartosci; nowe prawa gildii domyslnie 0, FK PASS',flush=True)
 
 CASES={60:schema_and_data_preserved}
 

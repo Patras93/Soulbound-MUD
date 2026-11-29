@@ -91,13 +91,15 @@ def _forward(stream, kind: str, all_log: logging.Logger, error_log: logging.Logg
 
 
 
-def _backup_safely(reason: str, all_log: logging.Logger, error_log: logging.Logger) -> None:
+def _backup_safely(reason: str, all_log: logging.Logger, error_log: logging.Logger) -> bool:
     try:
         result = create_backup(reason)
         all_log.info("BACKUP %s OK | %s", reason, result)
+        return True
     except Exception as exc:
         all_log.error("BACKUP %s BLAD | %s: %s", reason, type(exc).__name__, exc)
         error_log.error("BACKUP %s BLAD | %s: %s", reason, type(exc).__name__, exc)
+        return False
 
 
 def _backup_hourly(stop_signal: threading.Event, all_log: logging.Logger, error_log: logging.Logger) -> None:
@@ -120,6 +122,7 @@ def run_server(entry: Path | None = None) -> int:
     env = os.environ.copy()
     env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"})
     env["SOULBOUND_CONTROL_TOKEN"] = secrets.token_hex(32)
+    env["SOULBOUND_STOP_RESULT_REQUIRED"] = "1"
     env["SOULBOUND_CONTROL_FILE"] = str(LOG_DIR / "soulbound_control.json")
     env["SOULBOUND_CONTROL_FALLBACK_FILE"] = str(fallback_dir(ROOT) / "soulbound_control.json")
     print(f"Soulbound — logi serwera: {LOG_DIR / 'serwer.log'}", flush=True)
@@ -158,6 +161,15 @@ def run_server(entry: Path | None = None) -> int:
             all_log.warning('Brak pomocniczego znacznika launchera: %s', exc)
     except OSError as exc:
         all_log.warning('Nie mozna zapisac znacznika procesu launchera: %s', exc)
+    # A previous successful stop must not authorize updates if this host
+    # later disappears before reporting its own final backup.
+    pending_result = {'root': str(ROOT), 'pid': process.pid,
+                      'token': env['SOULBOUND_CONTROL_TOKEN'], 'code': None, 'backup_ok': False}
+    for directory in (LOG_DIR, fallback_dir(ROOT)):
+        try:
+            write_state(directory / 'soulbound_stop_result.json', pending_result)
+        except OSError as exc:
+            all_log.warning('STOP: brak znacznika aktywnego uruchomienia: %s', exc)
     guard = threading.Lock()
     threads = [
         threading.Thread(target=_forward, args=(pipe, kind, all_log, error_log, guard), daemon=True)
@@ -184,10 +196,18 @@ def run_server(entry: Path | None = None) -> int:
     for t in threads:
         t.join(timeout=5)
     if backup_worker.is_alive():
-        all_log.warning("BACKUP: watek godzinowy nadal dziala; koncowa kopia moze zostac utworzona po jego zakonczeniu.")
+        all_log.warning("BACKUP: watek godzinowy nadal dziala; koncowa kopia niepotwierdzona.")
+        backup_ok = False
     else:
-        _backup_safely("stop", all_log, error_log)
+        backup_ok = _backup_safely("stop", all_log, error_log)
     all_log.info("STOP | Kod zakonczenia serwera: %s", code)
+    result = {'root': str(ROOT), 'pid': process.pid,
+              'token': env['SOULBOUND_CONTROL_TOKEN'], 'code': code, 'backup_ok': backup_ok}
+    for directory in (LOG_DIR, fallback_dir(ROOT)):
+        try:
+            write_state(directory / 'soulbound_stop_result.json', result)
+        except OSError as exc:
+            all_log.warning('STOP: brak zapisu potwierdzenia koncowego: %s', exc)
     try:
         if RUN_STATE.is_file():
             data = json.loads(RUN_STATE.read_text(encoding='utf-8'))
