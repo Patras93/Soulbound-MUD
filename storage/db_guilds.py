@@ -12,7 +12,7 @@ class DatabaseGuildMixin:
     def clan_membership(self, account_id):
         # Wewnętrzna nazwa pozostaje dla zgodności z v0.9.25; UI mówi Gildia.
         return self.conn.execute(
-            "SELECT c.id clan_id,c.name,c.level,c.treasury,m.rank,c.owner_account_id "
+            "SELECT c.id clan_id,c.name,c.level,c.treasury,m.rank,c.owner_account_id,m.delegated_access "
             "FROM player_clan_members m JOIN player_clans c ON c.id=m.clan_id WHERE m.account_id=?",
             (account_id,),
         ).fetchone()

@@ -1,3 +1,13 @@
+v116.00.89 — INDYWIDUALNE UPRAWNIENIA GILDII I PROSTE RANGI
+
+- gildia nadaj uprawnienia <gracz> przyznaje konkretnej postaci pięć praw: rozbudowa gildii, siedziba, budynki, miasto i bossowie. Nie wymaga zmiany rangi ani obecności postaci online. Gildia może korzystać z tych praw, gdy lider jest offline.
+- gildia odbierz uprawnienia <gracz> blokuje te pięć praw także wtedy, gdy ranga je posiada; gildia dziedzicz uprawnienia <gracz> przywraca dziedziczenie rangi. gildia uprawnienia [gracz] pokazuje rzeczywiste prawa. gildia nadaj <gracz> <ranga> działa także dla postaci offline (pełne imię, bez dopasowania fragmentu imienia). Dotychczasowe komendy rang pozostają dostępne. Zmiana rangi nie kasuje jawnego prawa lub blokady osobistej.
+- Wyłącznie lider nadaje/odbiera prawa. Wypłaty, bank przedmiotów, zapraszanie, wyrzucanie, zarządzanie rangami i wojny PvE zachowują dotychczasowe zasady. Nie ma automatycznego przejmowania przywództwa. Prawa przypisane są do członkostwa konkretnej postaci; opuszczenie gildii usuwa je, a ponowne dołączenie zaczyna od dziedziczenia rangi.
+- Jedna nowa kolumna delegated_access w player_clan_members (0 = dziedziczenie, 1 = nadane, -1 = odebrane). Migracja zachowuje wszystkie stare wiersze i prawa; etap 60 porównuje istniejące kolumny i sprawdza domyślne 0 nowej kolumny, a po migracji wszystkie wartości podlegają ścisłej kontroli. Bez zmian kosztów, walki, STOP, BAT/SH i harmonogramu PREDEPLOY.
+- Lokalnie 37/37 nowych kontroli (rzeczywiste komendy gildii na izolowanej bazie), 81/81 uprawnień rang, 2009/2009 rozwoju gildii, 28/28 drużyn i migracji, 298/298 AST, składnia i kontrola wyjątków 1754 plików. Pełny Windows PREDEPLOY 60/60 PLUS na kopii rzeczywistych danych obowiązkowy.
+
+---
+
 v116.00.88 — STABILNY PREDEPLOY CIĘŻKICH BRAMEK
 
 - PREDEPLOY v116.87: etap 54 przekroczył 180 s; etapy 55, 57 i 60 przerwano. Dokładna regresja portali bez modyfikacji kodu gry przeszła na Linuxie 50/50 w 56,2 s. Nie stwierdzono trwałego zakleszczenia tej regresji; przyczyny spowolnienia na Windowsie nie potwierdzono bezpośrednio.

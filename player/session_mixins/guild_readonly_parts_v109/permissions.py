@@ -18,6 +18,11 @@ class GuildPermissionsV109Mixin:
                     return False
                 if str(row["rank"])=="leader":
                     return True
+                from systems.guild_personal_permissions_v11689 import DEVELOPMENT_PERMISSIONS, personal_access
+                if permission in DEVELOPMENT_PERMISSIONS:
+                    override=personal_access(row)
+                    if override:
+                        return override == 1
                 role=self.guild_role_v0926(row)
                 return bool(role and int(role[permission] or 0))
 

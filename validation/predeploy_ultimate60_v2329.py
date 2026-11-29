@@ -104,6 +104,22 @@ def guild_permission_migration_projection(conn, old_columns):
     return old_names
 
 
+def guild_member_migration_projection(conn, old_columns):
+    old_names = [c[0] for c in old_columns]
+    info = {r[1]: tuple(r) for r in conn.execute('PRAGMA table_info(player_clan_members)')}
+    added = set(info) - set(old_names)
+    expected = {'delegated_access'} - set(old_names)
+    if added != expected or not set(old_names).issubset(info):
+        raise AssertionError('Nieautoryzowana zmiana kolumn czlonkostwa gildii')
+    if added:
+        row = info['delegated_access']
+        if row[2].upper() != 'INTEGER' or row[3] != 1 or str(row[4]) != '0' or row[5] != 0:
+            raise AssertionError('Nieprawidlowa definicja delegated_access')
+        if conn.execute("SELECT 1 FROM player_clan_members WHERE delegated_access IS NULL OR typeof(delegated_access) != 'integer' OR delegated_access != 0 LIMIT 1").fetchone():
+            raise AssertionError('Nowe prawa osobiste musza dziedziczyc range')
+    return old_names
+
+
 def snapshot(conn, projections=None):
     tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
     result={}
@@ -174,6 +190,9 @@ def schema_and_data_preserved():
             old_roles = columns_before.get('player_clan_roles')
             if old_roles is not None:
                 projections['player_clan_roles'] = guild_permission_migration_projection(d.conn, old_roles)
+            old_members = columns_before.get('player_clan_members')
+            if old_members is not None:
+                projections['player_clan_members'] = guild_member_migration_projection(d.conn, old_members)
             after=snapshot(d.conn, projections)
             deleted_objects = sorted(k for k,v in objects_before.items()
                                      if objects_after.get(k) != v)

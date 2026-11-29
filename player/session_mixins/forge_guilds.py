@@ -748,6 +748,7 @@ class SessionForgeGuildsMixin(
                     perms=[V0926_GUILD_PERMISSION_LABELS[k] for k in V0926_GUILD_PERMISSION_LABELS if int(rr[k] or 0)]
                     await self.send(f"{rr['name']}: priorytet {rr['priority']}; uprawnienia: {', '.join(perms) if perms else 'brak specjalnych'}.")
                 await self.send("Lider: gildia ranga ustaw <ranga> <rozbudowa/siedziba/budynki/miasto/bossowie> <tak/nie>.")
+                await self.send("Prościej: gildia nadaj uprawnienia <gracz>; gildia odbierz uprawnienia <gracz>; gildia nadaj <gracz> <ranga>; gildia uprawnienia <gracz>; gildia dziedzicz uprawnienia <gracz>.")
                 return
             sub=normalize_lookup_text(parts[0]); tail=parts[1].strip() if len(parts)>1 else ""
             if sub in ("utworz","utwórz","create"):
@@ -1055,7 +1056,7 @@ class SessionForgeGuildsMixin(
                 if level<V0926_GUILD_MAX_LEVEL: await self.send(f"Następna rozbudowa kosztuje {currency_price_text(next_cost)}.")
                 hall=self.server.db.guild_hall_v0927(cid)
                 await self.send(f"Siedziba: {int(hall['hall_level'])}/10. Kontrakty, bossowie i budynki są dostępne przez komendy Gildii.")
-                await self.send("Komendy: gildia członkowie, zaproś, dołącz, chat, wpłać, wypłać, skarbiec, bank, rangi, ranga, rozbuduj, siedziba, budynek, kontrakty, kontrakt, boss, trofea, wojna, miasto, log, osiągnięcia.")
+                await self.send("Komendy: gildia członkowie, zaproś, dołącz, chat, wpłać, wypłać, skarbiec, bank, rangi, ranga, nadaj, odbierz, uprawnienia, dziedzicz, rozbuduj, siedziba, budynek, kontrakty, kontrakt, boss, trofea, wojna, miasto, log, osiągnięcia.")
                 return
             parts=raw.split(maxsplit=1); action=normalize_lookup_text(parts[0]); rest=parts[1].strip() if len(parts)>1 else ""
             if action in ("kurierow","kurierów","couriers","courier"):
@@ -1173,6 +1174,10 @@ class SessionForgeGuildsMixin(
                 for mr in rows:
                     role=self.server.db.guild_role_v0926(cid,mr["rank"]); rendered.append((-(int(role["priority"]) if role else 0),str(mr["display_name"]),str(role["name"] if role else mr["rank"])))
                 for _neg,name,rname in sorted(rendered): await self.send(f"{name}: {rname}.")
+                return
+            if action in ("nadaj", "odbierz", "uprawnienia", "dziedzicz"):
+                from systems.guild_personal_permissions_v11689 import handle_personal_permissions
+                await handle_personal_permissions(self, action, rest, row)
                 return
             if action in ("rangi","roles"):
                 await self.handle_guild_rank_v0926("",row); return
