@@ -1,3 +1,37 @@
+v116.00.88 — STABILNY PREDEPLOY CIĘŻKICH BRAMEK
+
+- PREDEPLOY v116.87: etap 54 przekroczył 180 s; etapy 55, 57 i 60 przerwano. Dokładna regresja portali bez modyfikacji kodu gry przeszła na Linuxie 50/50 w 56,2 s. Nie stwierdzono trwałego zakleszczenia tej regresji; przyczyny spowolnienia na Windowsie nie potwierdzono bezpośrednio.
+- Cztery końcowe bramki 54/55/57/60 ładujące pełny runtime działają maksymalnie po dwie jednocześnie, pozostałe zachowują dotychczasowe równoległe wykonanie do 8 kopii. Oczekiwanie na slot nie zużywa limitu etapu. Etapy 54/55/57 mają limit wewnętrzny 300 s i zewnętrzny 330 s; etap 60 ma limit 360 s. Po timeout wewnętrznym raportowana jest ostatnia dostępna diagnostyka. FAIL i przerwanie nadal blokują wdrożenie; wszystkie 60 PLUS i dodatkowe bramki obowiązkowe, bez powtórzeń i pomijania.
+- Kod STOP v116.87, portale, nagrody, baza, balans, krok 0,1 s i wszystkie BAT/SH bez zmian. Nowa regresja harmonogramu 18/18 PASS; wcześniejsze 18/18 krytycznej ścieżki, 20/20 CPU/RAM, 10/10 historycznej izolacji, 24/24 STOP, 19/19 nadzorcy, 231/231 portali osobistych, 298/298 AST i składnia 1752 plików. Pełny PREDEPLOY Windows na kopii danych użytkownika pozostaje obowiązkowy.
+
+---
+
+v116.00.87 — BEZPIECZNE ZATRZYMYWANIE SERWERA
+
+- STOP zamyka nasłuch przed oczekiwaniem na sesje; śledzi również połączenia niezalogowane i odrzucone. Zatrzymuje zadania świata, budzi oczekujące odczyty TCP, nie uruchamia kolejnych poleceń, czeka na zakończenie aktualnego polecenia. Po krótkim czasie odcina jedynie zablokowany socket, nie zabija procesu. Kończy walkę, prowadzenie, odpoczynek, auto-profesje i zapisuje postać także wtedy, gdy wcześniejszy błąd sieci oznaczył sesję jako zamkniętą.
+- Zamykanie TCP ma ograniczony czas oczekiwania na sieć, bez zmiany kroku 0,1 s. Błąd zapisu nie jest uznawany za sukces. STOP raportuje oczekiwanie co 5 sekund i zachowuje limit 135 s; jeśli dysk lub operacja gry nadal blokuje zakończenie, odmawia aktualizacji, bez wymuszania zabicia procesu.
+- Launcher zapisuje potwierdzenie końcowego kodu procesu i backupu, powiązane z PID oraz tokenem danego uruchomienia. STOP sprawdza potwierdzenie, nadzorcę i wolny port 4000; ponowny STOP nie omija niepotwierdzonego zapisu. Brak ACK nie włącza ponownie automatycznego restartu. Końcowy backup ma limit prób SQLite 75 s, niezależny od ewentualnej blokady I/O systemu.
+- Bez nowych BAT/SH, zmian schematu, EXP lub balansu. Testy izolowane TCP/SQLite; pełny Windows PREDEPLOY 60/60 PLUS obowiązkowy.
+
+---
+
+v116.00.86 — JEDNOOSOBOWA DRUŻYNA I BEZPIECZNA MIGRACJA GILDII
+
+- druzyna utworz (także utwórz, utwurz, zaloz, stworz) korzysta z istniejącego mechanizmu tworzenia drużyny. Od jednej osoby jest widoczna na liście druzyny; pierwszy gracz może wysłać prośbę z innej lokacji. Lider akceptuje jak wcześniej; teleport zachowuje blokady walki i bram. Pomoc i lista drużyn informują o tworzeniu. Nie zmieniono limitów, EXP ani balansu.
+- PREDEPLOY v116.85 odrzucił etap 60, ponieważ pięć nowych kolumn tabeli player_clan_roles zmieniło skrót SELECT *. Kontrola migracji porównuje wszystkie oryginalne kolumny i wszystkie wiersze z oryginałem oraz weryfikuje wyłącznie pięć autoryzowanych nowych kolumn INTEGER NOT NULL DEFAULT 0 i ich zerowe wartości. Dotychczas przyznane prawa nadal podlegają ścisłemu porównaniu. Pozostałe tabele, indeksy, triggery, widoki i klucze obce kontrolowane jak wcześniej. Żadnej bramki nie pominięto.
+- Zawiera uprawnienia gildii v116.85. Nowy test 28/28 PASS, w tym odrzucanie nieautoryzowanych zmian. Pełny PREDEPLOY 60/60 PLUS obowiązkowy.
+
+---
+
+v116.00.85 — DELEGOWANE UPRAWNIENIA RANG GILDII
+
+- Lider może osobno nadać Oficerowi i własnym rangom prawa: rozbudowa (poziom Gildii), siedziba, budynki, miasto, bossowie. Komenda: gildia ranga ustaw <ranga> <uprawnienie> <tak/nie>. gildia rangi pokazuje aktualne prawa i składnię. Zwykły Członek oraz stare prawa Oficera pozostają bez zmian. Tylko lider nadaje i odbiera uprawnienia.
+- Pięć nowych kolumn w istniejącej tabeli player_clan_roles, domyślnie 0. Niedestrukcyjna, powtarzalna migracja zachowuje wszystkie istniejące rangi, członkostwa i dotychczasowe prawa. Nowe rangi także nie mają tych uprawnień bez zgody lidera.
+- Zachowane koszty, skarbiec, limity, potwierdzenia i logi. Przywołanie bossa sprawdza istniejący godzinny cooldown przed utworzeniem spawnu. Wojny PvE i przekazanie przywództwa pozostają wyłącznie dla lidera. Bez zmian walki, EXP, kroku ruchu i BAT/SH.
+- Nowa regresja 81/81: rzeczywiste handlery komend i SQLite, migracja starych zapisów, odseparowanie gildii, pięć niezależnych praw, odmowa i odwołanie, restart, logi oraz cooldown na izolowanym obiekcie bossa. Pełny PREDEPLOY 60/60 PLUS obowiązkowy.
+
+---
+
 v116.00.84 — WYDAJNOŚĆ EQ I SERII SKILLI PRZY POMOCNIKACH BOSSÓW
 
 - Audyt własności fizycznych kopii EQ korzysta z grupowania i zbiorczego JOIN zamiast osobnego zapytania dla każdej kopii w magazynie. Nadal wykrywa niezgodność slotów, liczby kopii, właściciela, brakujące i jednocześnie przechowywane/założone sztuki.

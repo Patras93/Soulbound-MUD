@@ -141,8 +141,13 @@ class Session(
         Returning None lets the existing login/command loops exit and lets
         MudServer.handle_client run session.close(), saving character state.
         """
+        if getattr(getattr(self, 'server', None), '_stopping_v11687', False):
+            return None
         try:
-            return await super().read_line()
+            result = await super().read_line()
+            if getattr(getattr(self, 'server', None), '_stopping_v11687', False):
+                return None
+            return result
         except OSError as exc:
             # Windows overlapped socket read may raise OSError(WinError 121)
             # rather than ConnectionError. This is a transport timeout, not a

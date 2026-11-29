@@ -272,37 +272,39 @@ class SessionCommandLoopMixin:
             self._session_summary = None
 
     async def close(self):
-            if self.closed:
+            if getattr(self, '_close_completed_v11687', False):
                 return
-            self.clear_downed_v0371(cancel_task=True)
-            if self.resting or self.rest_task:
-                await self.stop_rest(announce=False)
-            await self.stop_smelt_v1124(announce=False)
-            await self.stop_standing_regen_v1124()
-            if self.auto_fishing or self.auto_fishing_task:
-                await self.stop_auto_fishing(announce=False)
-            if self.auto_mining or self.auto_mining_task:
-                await self.stop_auto_mining(announce=False)
-            if self.auto_woodcutting or self.auto_woodcutting_task:
-                await self.stop_auto_woodcutting(announce=False)
-            if self.auto_herbalism or self.auto_herbalism_task:
-                await self.stop_auto_herbalism(announce=False)
-            if self.character:
-                await self.leave_party(announce=False)
-            await self.stop_realtime_combat()
-            self.closed = True
-            if self.character:
-                self.server.release_all_engagements_for_session(self)
-            if self.character:
-                self.server.db.save_character(self.character)
-                self.server.db.mark_player_logout_v0363(self.account_id)
-                # Rozłączenie TCP / zamknięcie okna także oznacza wylogowanie.
-                await self.server.broadcast_all(
-                    f"Gracz {self.character.name} wylogował się.",
-                    history_category="system", exclude=self,
-                )
+            from network.shutdown_v11687 import close_writer
             try:
-                self.writer.close()
-                await self.writer.wait_closed()
-            except Exception:  # AUDIT_INTENTIONAL_PASS: peer may already be disconnected
-                pass
+                self.clear_downed_v0371(cancel_task=True)
+                if self.guide_task_active():
+                    await self.cancel_guide(announce=False)
+                await self.stop_realtime_combat()
+                if self.resting or self.rest_task:
+                    await self.stop_rest(announce=False)
+                await self.stop_smelt_v1124(announce=False)
+                await self.stop_standing_regen_v1124()
+                if self.auto_fishing or self.auto_fishing_task:
+                    await self.stop_auto_fishing(announce=False)
+                if self.auto_mining or self.auto_mining_task:
+                    await self.stop_auto_mining(announce=False)
+                if self.auto_woodcutting or self.auto_woodcutting_task:
+                    await self.stop_auto_woodcutting(announce=False)
+                if self.auto_herbalism or self.auto_herbalism_task:
+                    await self.stop_auto_herbalism(announce=False)
+                if self.character:
+                    await self.leave_party(announce=False)
+                self.closed = True
+                if self.character:
+                    self.server.release_all_engagements_for_session(self)
+                    self.server.db.save_character(self.character)
+                    self.server.db.mark_player_logout_v0363(self.account_id)
+                self._close_completed_v11687 = True
+                if self.character and not getattr(self.server, '_stopping_v11687', False):
+                    await self.server.broadcast_all(
+                        f"Gracz {self.character.name} wylogował się.",
+                        history_category="system", exclude=self,
+                    )
+            finally:
+                self.closed = True
+                await close_writer(self.writer)

@@ -23,6 +23,11 @@ def create_social_guilds_schema(self):
                         withdraw_items INTEGER NOT NULL DEFAULT 0,
                         invite INTEGER NOT NULL DEFAULT 0,
                         kick INTEGER NOT NULL DEFAULT 0,
+                        upgrade_guild INTEGER NOT NULL DEFAULT 0,
+                        upgrade_hall INTEGER NOT NULL DEFAULT 0,
+                        upgrade_buildings INTEGER NOT NULL DEFAULT 0,
+                        upgrade_city INTEGER NOT NULL DEFAULT 0,
+                        summon_boss INTEGER NOT NULL DEFAULT 0,
                         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY(clan_id,role_key),
                         UNIQUE(clan_id,name)

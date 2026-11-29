@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import traceback
 
 ROOT = Path(__file__).resolve().parent
@@ -54,7 +55,11 @@ def create_backup(kind: str = "manual") -> Path:
             src.execute("PRAGMA query_only=ON")
             dst = sqlite3.connect(str(pending), timeout=20.0)
             try:
-                src.backup(dst, pages=128, sleep=0.15)
+                deadline = time.monotonic() + 75 if kind == 'stop' else None
+                def progress(status, remaining, total):
+                    if deadline is not None and time.monotonic() >= deadline:
+                        raise TimeoutError('Przekroczono limit koncowej kopii SQLite')
+                src.backup(dst, pages=128, sleep=0.15, progress=progress)
                 # Zamieniamy tryb WAL na samodzielny plik (bez sidecarów).
                 mode = dst.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
                 if str(mode).lower() != "delete":

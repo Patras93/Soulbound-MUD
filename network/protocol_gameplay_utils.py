@@ -1105,12 +1105,22 @@ V0926_GUILD_PERMISSION_ALIASES = {
     "przedmioty": "withdraw_items", "itemy": "withdraw_items", "items": "withdraw_items", "bank": "withdraw_items",
     "zapraszanie": "invite", "zaproszenia": "invite", "invite": "invite",
     "wyrzucanie": "kick", "wyrzuc": "kick", "kick": "kick",
+    "rozbudowa": "upgrade_guild",
+    "siedziba": "upgrade_hall",
+    "budynki": "upgrade_buildings",
+    "miasto": "upgrade_city",
+    "bossowie": "summon_boss",
 }
 V0926_GUILD_PERMISSION_LABELS = {
     "withdraw_money": "wypłata pieniędzy",
     "withdraw_items": "wypłata przedmiotów",
     "invite": "zapraszanie",
     "kick": "wyrzucanie niższych rang",
+    "upgrade_guild": "rozbudowa poziomu gildii",
+    "upgrade_hall": "rozbudowa siedziby",
+    "upgrade_buildings": "rozbudowa budynków",
+    "upgrade_city": "rozbudowa miasta",
+    "summon_boss": "przyzywanie bossów gildyjnych",
 }
 
 def _v0926_legacy_guild_anchor_400():

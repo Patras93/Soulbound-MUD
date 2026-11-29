@@ -149,6 +149,14 @@ def run():
     assert magic_mana_test() >= 5703
     from validation.current_aoe_performance_v11684_regression import run as aoe_perf_test
     assert aoe_perf_test() == 19
+    from validation.current_guild_permissions_v11685_regression import run as guild_permissions_test
+    assert guild_permissions_test() == 81
+    from validation.current_solo_party_migration_v11686_regression import run as solo_party_test
+    assert solo_party_test() == 28
+    from validation.current_safe_stop_v11687_regression import run as safe_stop_test
+    assert safe_stop_test() == 24
+    from validation.current_predeploy_runtime_budget_v11688_regression import run as runtime_budget_test
+    assert runtime_budget_test() == 18
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

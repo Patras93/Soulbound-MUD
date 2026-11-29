@@ -741,12 +741,13 @@ class SessionForgeGuildsMixin(
             conn=self.server.db.conn; cid=int(row["clan_id"]); leader=str(row["rank"])=="leader"
             parts=str(rest or "").strip().split(maxsplit=1)
             if not parts:
-                rows=conn.execute("SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick FROM player_clan_roles WHERE clan_id=? ORDER BY priority DESC,name",(cid,)).fetchall()
+                rows=conn.execute("SELECT role_key,name,priority,withdraw_money,withdraw_items,invite,kick,upgrade_guild,upgrade_hall,upgrade_buildings,upgrade_city,summon_boss FROM player_clan_roles WHERE clan_id=? ORDER BY priority DESC,name",(cid,)).fetchall()
                 await self.send("RANGI GILDII:")
                 await self.send("Lider: priorytet 1000, wszystkie uprawnienia.")
                 for rr in rows:
                     perms=[V0926_GUILD_PERMISSION_LABELS[k] for k in V0926_GUILD_PERMISSION_LABELS if int(rr[k] or 0)]
                     await self.send(f"{rr['name']}: priorytet {rr['priority']}; uprawnienia: {', '.join(perms) if perms else 'brak specjalnych'}.")
+                await self.send("Lider: gildia ranga ustaw <ranga> <rozbudowa/siedziba/budynki/miasto/bossowie> <tak/nie>.")
                 return
             sub=normalize_lookup_text(parts[0]); tail=parts[1].strip() if len(parts)>1 else ""
             if sub in ("utworz","utwórz","create"):
@@ -779,10 +780,14 @@ class SessionForgeGuildsMixin(
                 role_name,perm_raw,val_raw=p[0],p[1],p[2]
                 rr=self.server.db.guild_role_by_name_v0926(cid,role_name)
                 if not rr: await self.send("Nie ma takiej rangi."); return
-                if rr["role_key"] in ("member","officer"): await self.send("Domyślnych rang Członek/Oficer nie edytujemy; utwórz własną rangę."); return
                 perm=V0926_GUILD_PERMISSION_ALIASES.get(normalize_lookup_text(perm_raw))
-                if not perm: await self.send("Uprawnienia: wyplata, przedmioty, zapraszanie, wyrzucanie."); return
-                val=normalize_lookup_text(val_raw) in ("tak","yes","on","1","true")
+                if not perm: await self.send("Uprawnienia: wyplata, przedmioty, zapraszanie, wyrzucanie, rozbudowa, siedziba, budynki, miasto, bossowie."); return
+                if rr["role_key"] == "member" or (rr["role_key"] == "officer" and perm not in ("upgrade_guild", "upgrade_hall", "upgrade_buildings", "upgrade_city", "summon_boss")):
+                    await self.send("Ranga Członek oraz dotychczasowe prawa Oficera pozostają stałe. Oficerowi można nadać pięć nowych uprawnień; pozostałe zmieniaj we własnej randze."); return
+                value=normalize_lookup_text(val_raw)
+                if value not in ("tak","yes","on","1","true","nie","no","off","0","false"):
+                    await self.send("Podaj tak lub nie."); return
+                val=value in ("tak","yes","on","1","true")
                 conn.execute(f"UPDATE player_clan_roles SET {perm}=? WHERE clan_id=? AND role_key=?",(1 if val else 0,cid,rr["role_key"])); conn.commit()
                 self.server.db.clan_log(cid,self.account_id,f"{self.character.name} ustawia rangę {rr['name']}: {V0926_GUILD_PERMISSION_LABELS[perm]} = {v0926_bool_word(val)}.")
                 await self.send(f"Ranga {rr['name']}: {V0926_GUILD_PERMISSION_LABELS[perm]} = {v0926_bool_word(val)}."); return
@@ -908,7 +913,7 @@ class SessionForgeGuildsMixin(
             if not raw or norm in ("status","info"): await self.show_guild_hall_v0927(row); return
             if norm in ("wejdz","wejdź","enter"): await self.enter_guild_estate_v0927(row); return
             if norm.startswith("rozbuduj"):
-                if rank!="leader": await self.send("Tylko lider może rozbudowywać Siedzibę Gildii."); return
+                if not self.guild_has_permission_v0926("upgrade_hall",row): await self.send("Twoja ranga nie ma uprawnienia: siedziba."); return
                 hall=self.server.db.guild_hall_v0927(cid); level=int(hall["hall_level"]); cost=v0927_guild_hall_upgrade_cost(level)
                 if not cost: await self.send("Siedziba ma już poziom 10."); return
                 confirm=any(x in norm for x in ("potwierdz","confirm","tak"))
@@ -931,7 +936,7 @@ class SessionForgeGuildsMixin(
             for key,(label,alias,_field) in V0927_GUILD_BUILDINGS.items():
                 if query in (key,normalize_lookup_text(label),normalize_lookup_text(alias)): chosen=key; break
             if not chosen: await self.send("Nieznany budynek."); return
-            if rank!="leader": await self.send("Tylko lider może finansować rozbudowę budynków Siedziby."); return
+            if not self.guild_has_permission_v0926("upgrade_buildings",row): await self.send("Twoja ranga nie ma uprawnienia: budynki."); return
             hall=self.server.db.guild_hall_v0927(cid); field=f"{chosen}_level" if chosen!='treasury' else 'treasury_level'; lvl=int(hall[field]); hall_level=int(hall['hall_level'])
             if lvl>=10: await self.send("Ten budynek ma już poziom 10."); return
             if lvl>=hall_level: await self.send(f"Najpierw rozbuduj Siedzibę powyżej poziomu {hall_level}; budynek nie może przewyższać Siedziby."); return
@@ -1004,16 +1009,17 @@ class SessionForgeGuildsMixin(
             rec=conn.execute("SELECT * FROM player_guild_boss_records_v0927 WHERE clan_id=?",(cid,)).fetchone(); kills=int(rec['kills'] or 0) if rec else 0; best=int(rec['fastest_kill_ms']) if rec and rec['fastest_kill_ms'] is not None else None
             if not raw or norm in ("info","status"):
                 await self.send(f"BOSS GILDYJNY. Pokonania: {kills}. Najlepszy czas: {best/1000:.2f} s." if best is not None else f"BOSS GILDYJNY. Pokonania: {kills}. Brak rekordu czasu.")
-                await self.send("Lider: gildia boss przyzwij. Ranking: gildia boss ranking. Trofea: gildia trofea."); return
+                await self.send("Lider lub ranga z uprawnieniem bossowie: gildia boss przyzwij. Ranking: gildia boss ranking. Trofea: gildia trofea."); return
             if norm in ("ranking","leaderboard"):
                 rows=conn.execute("SELECT c.name,r.kills,r.fastest_kill_ms FROM player_guild_boss_records_v0927 r JOIN player_clans c ON c.id=r.clan_id ORDER BY r.kills DESC,CASE WHEN r.fastest_kill_ms IS NULL THEN 1 ELSE 0 END,r.fastest_kill_ms ASC LIMIT 20").fetchall(); await self.send("RANKING BOSSÓW GILDYJNYCH:")
                 for i,r in enumerate(rows,1): await self.send(f"{i}. {r['name']}: {r['kills']} pokonań, rekord {('-' if r['fastest_kill_ms'] is None else f"{int(r['fastest_kill_ms'])/1000:.2f} s")}.")
                 if not rows: await self.send("Brak wyników.")
                 return
             if norm in ("przyzwij","summon"):
-                if str(row['rank'])!='leader': await self.send("Tylko lider może przyzwać bossa Gildii."); return
-                mob,arena,name=self.ensure_guild_boss_v0927(row); now=int(time.time())
+                if not self.guild_has_permission_v0926("summon_boss",row): await self.send("Twoja ranga nie ma uprawnienia: bossowie."); return
+                now=int(time.time())
                 if rec and now-int(rec['last_summoned_at'] or 0)<3600: await self.send(f"Boss Gildii może być przyzwany ponownie za {max(1,(3600-(now-int(rec['last_summoned_at']))+59)//60)} min."); return
+                mob,arena,name=self.ensure_guild_boss_v0927(row)
                 mob.alive=True; mob.hp=MOB_TEMPLATES[mob.template_id]['max_hp']; mob.respawn_at=0; mob.engaged_by=None; mob.engaged_at=0.0
                 conn.execute("INSERT INTO player_guild_boss_records_v0927(clan_id,last_boss_name,last_summoned_at) VALUES(?,?,?) ON CONFLICT(clan_id) DO UPDATE SET last_boss_name=excluded.last_boss_name,last_summoned_at=excluded.last_summoned_at",(cid,name,now)); conn.commit(); self.server.db.clan_log(cid,self.account_id,f"{self.character.name} przyzywa bossa Gildii: {name}.")
                 await self.send(f"Przyzwano: {name}. Czeka w {'Sali Treningowej' if arena.endswith('_training') else 'głównej Siedzibie'}. Wpisz: gildia siedziba wejdz."); return
@@ -1125,7 +1131,7 @@ class SessionForgeGuildsMixin(
                 opts=('warsztat','spichlerz','straznica')
                 sub=rest.split(); cfg=city_config()
                 if len(sub)==2 and normalize_lookup_text(sub[0])=='rozbuduj':
-                    if rank!='leader': await self.send('Tylko lider może rozbudowywać miasto.'); return
+                    if not self.guild_has_permission_v0926("upgrade_city",row): await self.send("Twoja ranga nie ma uprawnienia: miasto."); return
                     kind=normalize_lookup_text(sub[1])
                     if kind not in opts: await self.send('Miasto: warsztat, spichlerz, straznica.'); return
                     try: success,level,cost=city_upgrade(conn,cid,kind)
@@ -1140,7 +1146,7 @@ class SessionForgeGuildsMixin(
                     level=city_level(conn,cid,kind)
                     await self.send(f'{kind}: poziom {level}/{cfg["max_level"]}; '
                                     f'następna rozbudowa {cfg["base_cost_silver"]*(level+1)**2 if level<cfg["max_level"] else 0} srebra.')
-                await self.send('Komenda lidera: gildia miasto rozbuduj <warsztat/spichlerz/straznica>.')
+                await self.send('Lider lub ranga z uprawnieniem miasto: gildia miasto rozbuduj <warsztat/spichlerz/straznica>.')
                 return
             if action in ("siedziba","hall","estate"):
                 await self.handle_guild_hall_v0927(rest,row); return
@@ -1239,7 +1245,7 @@ class SessionForgeGuildsMixin(
                 self.server.db.clan_log(cid,self.account_id,f"{self.character.name} ({self.guild_rank_name_v0926(row)}) wypłaca na własny portfel {currency_reading_text(amount,0,0)}.")
                 await self.send(f"Wypłacasz ze skarbca Gildii {currency_reading_text(amount,0,0)}. Operacja została zapisana w logu."); return
             if action in ("rozbuduj","upgrade"):
-                if rank!="leader": await self.send("Tylko lider może wydawać skarbiec na rozbudowę Gildii."); return
+                if not self.guild_has_permission_v0926("upgrade_guild",row): await self.send("Twoja ranga nie ma uprawnienia: rozbudowa."); return
                 grow=conn.execute("SELECT level,treasury FROM player_clans WHERE id=?",(cid,)).fetchone(); level=int(grow["level"]); treasury=int(grow["treasury"])
                 if level>=V0926_GUILD_MAX_LEVEL: await self.send(f'Gildia ma limit poziomu {V0926_GUILD_MAX_LEVEL}.'); return
                 cost=v0926_guild_upgrade_cost(level); confirm=normalize_lookup_text(rest) in ("potwierdz","potwierdź","confirm","tak")
