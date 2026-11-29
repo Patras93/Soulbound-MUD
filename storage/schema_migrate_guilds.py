@@ -25,6 +25,10 @@ def migrate_guild_schema(self, V0926_GUILD_DEFAULT_ROLES, V0927_GUILD_CONTRACTS)
     for _permission in ("upgrade_guild", "upgrade_hall", "upgrade_buildings", "upgrade_city", "summon_boss"):
         if _permission not in _role_cols:
             self.conn.execute(f"ALTER TABLE player_clan_roles ADD COLUMN {_permission} INTEGER NOT NULL DEFAULT 0")
+    # Personal override belongs to the membership, not the account or role.
+    _member_cols = {row['name'] for row in self.conn.execute('PRAGMA table_info(player_clan_members)')}
+    if 'delegated_access' not in _member_cols:
+        self.conn.execute('ALTER TABLE player_clan_members ADD COLUMN delegated_access INTEGER NOT NULL DEFAULT 0 CHECK(delegated_access IN (-1,0,1))')
     for _grow in self.conn.execute("SELECT id FROM player_clans").fetchall():
         _gid=int(_grow["id"])
         for _key,_data in V0926_GUILD_DEFAULT_ROLES.items():

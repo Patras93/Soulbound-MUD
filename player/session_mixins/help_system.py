@@ -182,6 +182,7 @@ class SessionHelpSystemMixin(HelpHistoryV109Mixin, HelpSkillsV109Mixin):
             "reforge / przekuj <pełna nazwa EQ> - u Haldora zmienia jeden affix EQ za Esencję Przekucia; próg Biegłości nie zmienia się",
             "runy - informacje, tworzenie i wyjmowanie run; runa <typ> <EQ> osadza runę w endgame EQ; tworzenie run od v0.59.2 zużywa też Odłamki Duszy",
             "gildia - Gildia graczy: rozwój bez limitu poziomów, Siedziba 1-10, budynki, kontrakty, bossowie, skarbiec, rangi, bank, trofea, osiągnięcia, log i czat",
+            "gildia nadaj uprawnienia <gracz> / gildia odbierz uprawnienia <gracz> / gildia nadaj <gracz> <ranga> / gildia uprawnienia <gracz> / gildia dziedzicz uprawnienia <gracz> - prawa indywidualne i rangi, również offline",
             "znajomi - lista wszystkich postaci zaakceptowanych znajomych (takze nowych); dodaj/akceptuj/odrzuc/usun; zaproszenia party i gildia",
             "tell <gracz> <tekst>; reply <tekst> - prywatne wiadomości i szybka odpowiedź do ostatniego nadawcy",
             "osiagnieciaklasowe — osiągnięcia klas i profesji, progresja także powyżej poziomu 800",

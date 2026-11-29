@@ -38,6 +38,7 @@ def create_social_guilds_schema(self):
                         account_id INTEGER NOT NULL UNIQUE,
                         rank TEXT NOT NULL DEFAULT 'member',
                         joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        delegated_access INTEGER NOT NULL DEFAULT 0 CHECK(delegated_access IN (-1,0,1)),
                         PRIMARY KEY(clan_id,account_id)
                     );
 
