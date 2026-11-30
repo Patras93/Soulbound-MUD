@@ -255,6 +255,14 @@ class Session(
         Session._v11644_room_index = (stamp, now, data, signatures)
         return data
 
+    def find_guide_npc(self, query):
+        from data.npcs import NPCS
+        from data.rooms import ROOMS
+        from systems.current_catalog_lookup_v11690 import guide_npc_match
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('guide_npc_search'):
+            return guide_npc_match(NPCS, ROOMS, query, self.normalize_room_query)
+
     def rooms_in_exact_zone(self, query):
         normalized = self.normalize_room_query(self.guide_zone_query_name(query))
         zones, _, _ = self._v11644_get_room_index()
@@ -445,6 +453,11 @@ class Session(
         finally:
             finish(scope, token, minimum=0.25)
 
+    async def discover_room(self, room_id, announce=True):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('room_discovery'):
+            return await super().discover_room(room_id, announce=announce)
+
     async def look(self, query=""):
         """Add ground-drop information after the immutable native room view.
 
@@ -454,7 +467,9 @@ class Session(
         if self.character is None:
             await self.send('Najpierw wybierz postać w menu.')
             return
-        await SessionPerceptionMapsMixin.look(self, query)
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('room_view'):
+            await SessionPerceptionMapsMixin.look(self, query)
         if not str(query or "").strip() and self.character:
             if self.server.world.room_ground_loot(self.character.room_id):
                 await self.show_ground_loot()

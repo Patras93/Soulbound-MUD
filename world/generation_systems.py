@@ -1014,7 +1014,24 @@ def v0140_event_slot(now=None):
     return int(now // V014_EVENT_ROTATION_SECONDS)
 
 
+_V0140_EVENT_LAYOUT_V11690 = None
+
+
 def v0140_active_world_events(now=None):
+    global _V0140_EVENT_LAYOUT_V11690
+    slot = v0140_event_slot(now)
+    # The layout depends on the slot, seed and authored definitions, not players.
+    signature = (slot, V014_WORLD_SEED, V014_EVENT_ROTATION_SECONDS,
+                 V013_FRONTIER_SIDE, repr(V014_EVENT_DEFS))
+    cached = _V0140_EVENT_LAYOUT_V11690
+    if cached is None or cached[0] != signature:
+        cached = _V0140_EVENT_LAYOUT_V11690 = (signature,
+            _v0140_active_world_events_uncached(slot * V014_EVENT_ROTATION_SECONDS))
+    # Preserve the old independent mutable dictionaries on every call.
+    return tuple(dict(event) for event in cached[1])
+
+
+def _v0140_active_world_events_uncached(now=None):
     import random  # explicit current dependency
     import time  # explicit current dependency
     now = time.time() if now is None else float(now)

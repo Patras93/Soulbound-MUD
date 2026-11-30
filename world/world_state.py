@@ -2452,3 +2452,12 @@ def _v11632_ensure_saved_instance_room(self, room_id):
     return bool(result and room_id in ROOMS)
 
 World.ensure_runtime_room = _v11632_ensure_saved_instance_room
+
+# Phase only: preserve every spawn, gate and rehydration rule.
+def _v11690_prepare_room(self, room_id):
+    from core.perf_diagnostics_v11320 import performance_phase
+    with performance_phase('room_prepare'):
+        return _v11632_ensure_saved_instance_room(self, room_id)
+
+World.ensure_runtime_room = _v11690_prepare_room
+

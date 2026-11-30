@@ -41,12 +41,8 @@ class SessionQuestProgressMixin:
 
     def resource_quest_equivalent_ids(self, item_id):
             """Bazowy surowiec + jego jakościowe warianty dla konkretnego questa."""
-            base_id = canonical_profession_resource_id(item_id)
-            return {
-                candidate_id
-                for candidate_id in ITEMS
-                if canonical_profession_resource_id(candidate_id) == base_id
-            } or {item_id}
+            from systems.current_catalog_lookup_v11690 import resource_equivalents
+            return resource_equivalents(ITEMS, item_id)
 
     def resource_quest_have(self, item_id):
             container = self.resource_quest_container(item_id)
@@ -491,9 +487,10 @@ class SessionQuestProgressMixin:
                 print(f"QUEST_CRAFT_QUALITY_SCAN_ERROR: {type(exc).__name__}: {exc}", flush=True)
             return tuple(sorted(ids))
 
-    def quest_collect_storage_container_v03310(self, base_id):
+    def quest_collect_storage_container_v03310(self, base_id, *, ids=None):
             """Return the profession storage used by a physical collect target, if any."""
-            ids = set(self.quest_crafted_equivalent_ids_v0333(base_id))
+            if ids is None:
+                ids = self.quest_crafted_equivalent_ids_v0333(base_id)
             if any(item_id in CRAFT_MATERIAL_STORAGE_IDS for item_id in ids):
                 return "craftbox"
             if any(item_id in FISH_STORAGE_IDS for item_id in ids):
@@ -508,14 +505,14 @@ class SessionQuestProgressMixin:
 
     def quest_crafted_item_have_v0333(self, base_id):
             ids = self.quest_crafted_equivalent_ids_v0333(base_id)
-            container = self.quest_collect_storage_container_v03310(base_id)
+            container = self.quest_collect_storage_container_v03310(base_id, ids=ids)
             return int(self.server.db.total_items_across_storage_and_inventory(
                 self.account_id, ids, container
             ))
 
     def consume_quest_crafted_items_v0333(self, base_id, quantity):
             ids = self.quest_crafted_equivalent_ids_v0333(base_id)
-            container = self.quest_collect_storage_container_v03310(base_id)
+            container = self.quest_collect_storage_container_v03310(base_id, ids=ids)
             return bool(self.server.db.consume_items_across_storage_and_inventory(
                 self.account_id, ids, max(0, int(quantity)), container,
                 purpose='quest_turnin'
