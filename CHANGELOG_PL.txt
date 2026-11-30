@@ -1,3 +1,13 @@
+v116.00.90 — WYDAJNOŚĆ KATALOGÓW I DOKŁADNA DIAGNOSTYKA RUCHU
+
+- Questy surowcowe: indeks wariantów jakościowych zamiast ponownego skanowania całego katalogu ITEMS dla każdego zapytania. Aktualizacja przy zmianie liczby elementów, obiektu katalogu lub kontrolowanej generacji ITEMS (również edycje bez zmiany rozmiaru). Zapas, postęp i uprawnienia zawsze odczytywane na bieżąco; brak cache danych postaci. Przy sprawdzaniu i oddawaniu fizycznych przedmiotów jeden zestaw identyfikatorów wariantów na synchroniczną operację zamiast dwóch. Zachowane wszystkie rodzaje zasobów i priorytety magazynów.
+- Prowadzenie: indeks nazw oraz aliasów NPC; dokładne dopasowanie i niejednoznaczność jak dotychczas. Odświeżanie na podstawie generacji NPCS, dostępność pokoju sprawdzana na żywo. Bez zmian tras, bram, teleportów i kroku 0,1 s.
+- Ruch: czysto deterministyczne rozmieszczenie zwykłych rotacyjnych wydarzeń v0140 liczone raz na slot i konfigurację, zamiast wielokrotnie przy przygotowaniu/opisie pokoju. Każdy odczyt zwraca własne słowniki; zachowane terminy, seed, wydarzenia i spawny. Dodatkowe fazy pomiarowe: room_prepare, room_view, room_discovery, guide_npc_search, logout_save. Pomiary faz są zagnieżdżone, nie należy ich sumować.
+- quit: w logu produkcyjnym v116.89 cztery czasy 2,680–6,474 s miały CPU 0–0,016 s i nie pojawił się PERF SLOW COMMAND dla quit. PERF DETAIL teraz odejmuje istniejący licznik celowego oczekiwania, również w powrocie do menu logowania; pokazuje osobno oczekiwanie. Nie przyspieszamy czasu odpowiedzi człowieka i nie wymuszamy zamknięcia TCP. Rzeczywista procedura zapisu/STOP pozostaje bez zmian.
+- Bez zmian EXP, balansu, nagród, mechaniki poruszania, bazy i BAT/SH. Lokalna regresja 40/40: 203 tys. wpisów, 8 zapytań wariantów = jeden skan, 50 ciepłych wyszukiwań NPC = zero skanów, aktualizacja katalogów, dokładne eventy, pomiar menu. To test izolowany, nie pomiar całego serwera Windows. Pełny PREDEPLOY 60/60 PLUS obowiązkowy.
+
+---
+
 v116.00.89 — INDYWIDUALNE UPRAWNIENIA GILDII I PROSTE RANGI
 
 - gildia nadaj uprawnienia <gracz> przyznaje konkretnej postaci pięć praw: rozbudowa gildii, siedziba, budynki, miasto i bossowie. Nie wymaga zmiany rangi ani obecności postaci online. Gildia może korzystać z tych praw, gdy lider jest offline.

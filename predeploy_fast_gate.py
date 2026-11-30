@@ -159,6 +159,8 @@ def run():
     assert runtime_budget_test() == 18
     from validation.current_guild_personal_permissions_v11689_regression import run as personal_permissions_test
     assert personal_permissions_test() == 37
+    from validation.current_catalog_latency_v11690_regression import run as catalog_latency_test
+    assert catalog_latency_test() == 40
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

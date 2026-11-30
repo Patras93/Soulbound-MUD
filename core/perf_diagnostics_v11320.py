@@ -50,8 +50,10 @@ def note_sql(seconds, *, commit=False):
             scope.sql_max = seconds
 
 
-def finish(scope, token, *, minimum=0.25):
-    elapsed = perf_counter() - scope.start
+def finish(scope, token, *, minimum=0.25, intentional_wait=0.0):
+    total = max(0.0, perf_counter() - scope.start)
+    wait = min(total, max(0.0, float(intentional_wait)))
+    elapsed = total - wait
     cpu = process_time() - scope.cpu_start
     scope.closed = True
     _ACTIVE.reset(token)
@@ -59,9 +61,9 @@ def finish(scope, token, *, minimum=0.25):
         # process_time includes the whole process, not just the current task;
         # useful only as a rough upper estimate of process CPU activity.
         print('[PERF DETAIL] %s: czas=%.3fs, CPU_procesu=%.3fs, SQLite=%d zapytan/%.3fs, '
-              'SQLite_max=%.3fs, commit=%d/%.3fs (bez argumentow i danych graczy)'
+              'SQLite_max=%.3fs, commit=%d/%.3fs, oczekiwanie=%.3fs (bez argumentow i danych graczy)'
               % (scope.kind, elapsed, cpu, scope.sql_queries, scope.sql_seconds,
-                 scope.sql_max, scope.sql_commits, scope.sql_commit_seconds), flush=True)
+                 scope.sql_max, scope.sql_commits, scope.sql_commit_seconds, wait), flush=True)
         if scope.phases:
             print('[PERF PHASE v11684] %s: %s (bez argumentow i danych graczy)' % (
                 scope.kind, '; '.join('%s=%d/%.3fs/%d SQL/%d commit' % (

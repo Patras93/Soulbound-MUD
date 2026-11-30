@@ -314,7 +314,9 @@ class SessionCommandSpecialHandlersMixin:
 
     async def command_quit_v0490(self):
         await self.send("Zapisuję postać i wracam do wyboru postaci.")
-        await self.leave_current_character_for_selection()
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('logout_save'):
+            await self.leave_current_character_for_selection()
 
         # The selection menu waits for input: do not count it as server CPU work.
         import time as _perf_time_v102009
@@ -332,7 +334,13 @@ class SessionCommandSpecialHandlersMixin:
         # Opcja 4 w MENU POSTACI wylogowuje konto. Zachowujemy wtedy
         # normalny ekran logowania bez rozłączania klienta.
         if not self.closed and self.master_account_id is None:
-            if await self.login_flow():
+            _login_started_v11690 = _perf_time_v102009.perf_counter()
+            try:
+                logged_in = await self.login_flow()
+            finally:
+                self._perf_intentional_wait_v102009 += (
+                    _perf_time_v102009.perf_counter() - _login_started_v11690)
+            if logged_in:
                 await self.enter_world()
                 return None
 
