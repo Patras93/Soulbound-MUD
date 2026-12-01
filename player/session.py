@@ -222,7 +222,9 @@ class Session(
         import time
         from core.classes_skills import ROOMS
         from core.mines_threat import GUIDE_DESTINATION_ALIASES
-        stamp = (id(ROOMS), len(ROOMS), len(GUIDE_DESTINATION_ALIASES))
+        from data import catalog_mutations
+        stamp = (id(ROOMS), len(ROOMS), len(GUIDE_DESTINATION_ALIASES),
+                 catalog_mutations.ROOM_NAMES_GENERATION_V11691)
         cache = Session._v11644_room_index
         now = time.monotonic()
         if cache and cache[0] == stamp and now - cache[1] < 3600.0:
@@ -269,6 +271,11 @@ class Session(
         return list(zones.get(normalized, ()))
 
     def find_room_matches(self, query):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase("guide_room_search"):
+            return self._find_room_matches_v11691(query)
+
+    def _find_room_matches_v11691(self, query):
         import re
         from core.classes_skills import ROOMS
         from core.mines_threat import GUIDE_DESTINATION_ALIASES
@@ -283,13 +290,37 @@ class Session(
         if zone_query in zones:
             return list(zones[zone_query])
         # Keep historical broad cave/tower destinations and protected floors.
-        if q in ('wieza','tower','jaskinia','cave') or re.search(r'\d',q):
+        if q in ('wieza','tower','jaskinia','cave') or re.fullmatch(
+                r'(?:krypta|crypt|pietro|pietro krypty|krypta pietro|crypt floor|wieza|wieza astralna|astral|astralna wieza|poziom wiezy|astral floor|kopalnia|mine|poziom kopalni|kopalnia poziom|mine floor)\s*\d+|(?:deep dungeon|uoss deep dungeon|deep)\s+(?:(?:floor|pietro)\s+)?\d+', q):
             return super().find_room_matches(query)
         if q in exact:
             return sorted(set(exact[q]), key=lambda rid: ROOMS[rid]['name'].lower())
         partial = [rid for rid, names in aliases.items()
                    if any(q in name for name in names)]
         return sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
+
+    def shortest_path(self, start_room, target_room):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('guide_path'):
+            return super().shortest_path(start_room, target_room)
+
+    def shortest_path_within_floor_v11340(self, start_room, target_room, floor_parser, floor_number):
+        from functools import lru_cache
+        from core.perf_diagnostics_v11320 import performance_phase
+        # Per-call only: never carry topology or player state across routes.
+        with performance_phase('guide_floor_path'):
+            return super().shortest_path_within_floor_v11340(
+                start_room, target_room, lru_cache(maxsize=None)(floor_parser), floor_number)
+
+    def global_discovery_atlas_catalog_v1120(self):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('atlas_catalog'):
+            return super().global_discovery_atlas_catalog_v1120()
+
+    def global_discovery_atlas_state_v1120(self):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('atlas_state'):
+            return super().global_discovery_atlas_state_v1120()
 
     @equipment_read_snapshot
     def combat_xp_power_v023(self):

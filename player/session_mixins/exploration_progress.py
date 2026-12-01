@@ -9,7 +9,8 @@ from config.postal import GUIDE_CITY_HUBS_V0522, POSTAL_CITY_HUBS_V0522
 from core.bootstrap_economy_professions import currency_reading_text
 from core.classes_skills import ROOMS
 from core.mines_threat import ITEMS
-from network.protocol_gameplay_utils import find_by_name, normalize_lookup_text
+from network.protocol_gameplay_utils import find_by_name
+from systems.current_hotpaths_v11691 import cached_normalize as normalize_lookup_text
 from systems.content_registry import NPCS, QUESTS, MOB_SPAWNS, MOB_TEMPLATES
 from systems.economy_income_balance import v1138_activity_income
 from systems.game_feel_rewards import exploration_find_v11324
@@ -238,13 +239,12 @@ class SessionExplorationProgressMixin:
 
             # Ocean platforms are future-proofed by metadata/name rather than one hardcoded ID.
             for rid, room in ROOMS.items():
-                rid_norm = normalize_lookup_text(rid)
                 name = str(room.get("name") or rid)
-                name_norm = normalize_lookup_text(name)
-                zone_norm = normalize_lookup_text(str(room.get("zone") or ""))
                 if rid == "ocean_platform" or (
-                    "platform" in name_norm
-                    and ("ocean" in rid_norm or "ocean" in zone_norm or "wybrzez" in zone_norm)
+                    "platform" in normalize_lookup_text(name)
+                    and ("ocean" in normalize_lookup_text(rid)
+                         or "ocean" in normalize_lookup_text(room.get("zone") or "")
+                         or "wybrzez" in normalize_lookup_text(room.get("zone") or ""))
                 ):
                     catalog["platforms"].append(self.global_discovery_place_v1120(
                         f"platform:{rid}", name, room_ids=(rid,)

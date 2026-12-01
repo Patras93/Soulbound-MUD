@@ -1,3 +1,21 @@
+v116.00.92 — NAPRAWA WYDAJNOŚCI INDEKSU NPC
+
+- Dwa PREDEPLOY v116.91 przerwane w kontroli wstępnej: indeks NPC 0,404/0,408 s, skan liniowy 0,482/0,480 s. Obie próby tej samej paczki Windows. Wymóg co najmniej dwukrotnego przyspieszenia pozostaje bez zmian.
+- Indeks statycznych NPC wykorzystuje osobny słownik dla każdej lokacji zamiast listy krotek (ID, NPC). Mniej alokacji podczas zimnej budowy indeksu, szybka niezależna kopia wyniku. Mocna referencja do katalogu zapobiega pomyłce po zmianie obiektu. Unieważnianie po zmianie rozmiaru lub kontrolowanej generacji zachowane. NPC wędrowni nadal obliczani na bieżąco; kolejność i obiekty źródłowe zachowane. Nie wyłączamy GC. Log nie dowodzi, że GC był jedyną przyczyną spowolnienia.
+- Oryginalny test 131 kontroli i jego limit czasu pozostają identyczne; dodatkowa obowiązkowa regresja 19/19 obejmuje zimną budowę i 120 odczytów, porównanie wyniku, liczbę skanów, aktualizacje i ruch NPC. Zachowane wszystkie poprawki v116.91. Bez zmian balansu, cen, nagród, EXP, ruchu 0,1 s, STOP, bazy i BAT/SH. Pełny Windows PREDEPLOY 60/60 PLUS obowiązkowy.
+
+---
+
+v116.00.91 — SPRZEDAŻ, ODKRYCIA I PROWADZENIE
+
+- Log v116.90: sell 4,248 s (CPU 4,234 s, SQLite 0,001 s), guide 1,255 s (wyszukiwanie NPC 0,002 s), room_discovery do 0,830 s. Wskazują na koszt CPU; dokładna przyczyna każdej blokady wymaga nowego logu produkcyjnego.
+- Sprzedaż: indeks nazw, ID i aliasów przygotowywany przed przyjmowaniem klientów. Kontrolowane dopisywanie nowych wariantów aktualizuje tylko dopisane wpisy dzięki ograniczonemu dziennikowi generacji. Zmiana nazwy, usunięcie, utrata historii lub niezgodność rozmiaru powodują pełną odbudowę. Kolejność pierwszego dokładnego dopasowania i niejednoznaczność częściowego zachowane. Ceny, uprawnienia, ochrona i fizyczne kopie EQ, waluty, XP i zapisy bez zmian; wszystkie 30 dawnych metod sprzedaży identyczne z v116.90. Dodatkowa faza sale_catalog. Pierwsza budowa przeniesiona do startu; może nieco wydłużyć start.
+- Atlas: cache wyłącznie normalizacji tekstu; klasyfikacja platform sprawdza dodatkowe pola dopiero po dopasowaniu nazwy. Zmiana samych wyjść nie przebudowuje atlasu; zmiany danych atlasu nadal unieważniają katalog. Odkrycia, osiągnięcia i nagrody pozostają bieżące. Fazy atlas_catalog i atlas_state.
+- Prowadzenie: zwykłe nazwy z cyframi korzystają z indeksu zamiast powtórnego pełnego skanu. Wszystkie historyczne aliasy pięter i bramy zachowane. Kontrolowana zmiana nazwy/strefy unieważnia indeks nawet bez zmiany rozmiaru. Parser piętra memoizowany tylko w obrębie jednej synchronicznej trasy. Dodatkowe fazy guide_room_search, guide_path, guide_floor_path. Bez zmian przejść, ruchu 0,1 s, balansu, EXP, STOP, schematu SQLite i BAT/SH.
+- Nowa regresja 50/50: 203 tys. wpisów, dopisywanie bez powtórnego skanu, pełne porównanie wyszukiwania z historycznym resolverem, rzeczywiste handlery sprzedaży, kontrola atlasu i tras. Obowiązkowy pełny Windows PREDEPLOY 60/60 PLUS. Test historyczny v10900_sales_modules_regression zgłasza niezgodność starej sumy AST identyczną w v116.90 i v116.91; nie zmieniono jego asercji. Brak obietnicy identycznych czasów na produkcji.
+
+---
+
 v116.00.90 — WYDAJNOŚĆ KATALOGÓW I DOKŁADNA DIAGNOSTYKA RUCHU
 
 - Questy surowcowe: indeks wariantów jakościowych zamiast ponownego skanowania całego katalogu ITEMS dla każdego zapytania. Aktualizacja przy zmianie liczby elementów, obiektu katalogu lub kontrolowanej generacji ITEMS (również edycje bez zmiany rozmiaru). Zapas, postęp i uprawnienia zawsze odczytywane na bieżąco; brak cache danych postaci. Przy sprawdzaniu i oddawaniu fizycznych przedmiotów jeden zestaw identyfikatorów wariantów na synchroniczną operację zamiast dwóch. Zachowane wszystkie rodzaje zasobów i priorytety magazynów.

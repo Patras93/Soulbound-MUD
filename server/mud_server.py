@@ -703,6 +703,10 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         from network.peer_reset_handler_v11668 import install_peer_reset_handler
         install_peer_reset_handler(asyncio.get_running_loop())
         from data.rooms import ROOMS  # canonical current dependency
+        # Build the pure sale-name index before accepting player commands.
+        # Runtime item additions update it incrementally, not during startup again.
+        from systems.current_hotpaths_v11691 import prepare_sale_index
+        prepare_sale_index(ITEMS)
         boot_socket = take_boot_socket()
         if boot_socket is not None:
             server = await asyncio.start_server(self.accept_client_v11687, sock=boot_socket)

@@ -116,6 +116,8 @@ def run():
     # cached world events and atlas must not rescan 37k rooms per step.
     from validation.current_six_player_helpers_performance_v11650_regression import run as six_helpers_test
     six_helpers_test()
+    from validation.current_npc_room_index_v11692_regression import run as npc_room_index_test
+    assert npc_room_index_test() == 19
     from validation.current_world_event_atlas_cache_v11650_regression import run as caches_test
     caches_test()
     print('KONTROLA WSTEPNA: 6 graczy, najemnicy, chowance i cache swiata PASS', flush=True)
@@ -161,6 +163,8 @@ def run():
     assert personal_permissions_test() == 37
     from validation.current_catalog_latency_v11690_regression import run as catalog_latency_test
     assert catalog_latency_test() == 40
+    from validation.current_sale_discovery_guide_v11691_regression import run as hotpaths_test
+    assert hotpaths_test() == 50
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

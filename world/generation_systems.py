@@ -1811,16 +1811,22 @@ def v0160_static_npcs_in_room_v11650(room_id):
     from data.npcs import NPCS
     from data.catalog_mutations import NPCS_GENERATION_V11650
     global _V016_NPCS_ROOM_INDEX_V11650
-    signature = (id(NPCS), len(NPCS), NPCS_GENERATION_V11650)
+    signature = (len(NPCS), NPCS_GENERATION_V11650)
     cached = _V016_NPCS_ROOM_INDEX_V11650
-    if cached is None or cached[0] != signature:
+    if cached is None or cached[0] is not NPCS or cached[1] != signature:
+        # One dict per room, no retained (id, npc) tuple per NPC. This keeps
+        # cold builds cheap even with a large live heap and reduces GC work.
         by_room = {}
         for nid, npc in NPCS.items():
-            by_room.setdefault(npc.get("room"), []).append((nid, npc))
-        _V016_NPCS_ROOM_INDEX_V11650 = (signature, by_room)
-        cached = _V016_NPCS_ROOM_INDEX_V11650
+            room = npc.get("room")
+            bucket = by_room.get(room)
+            if bucket is None:
+                bucket = by_room[room] = {}
+            bucket[nid] = npc
+        cached = _V016_NPCS_ROOM_INDEX_V11650 = (NPCS, signature, by_room)
     # Return an independent dict: callers must not mutate the shared index.
-    return dict(cached[1].get(room_id, ()))
+    bucket = cached[2].get(room_id)
+    return bucket.copy() if bucket is not None else {}
 
 
 def v0160_npcs_in_room(room_id, now=None):
