@@ -20,7 +20,8 @@ from core.progression_resources import (
     v096_fishing_reward_scale,
     v1138_resource_sale_base_coins,
 )
-from network.protocol_gameplay_utils import find_by_name, normalize_lookup_text
+from network.protocol_gameplay_utils import normalize_lookup_text
+from systems.current_hotpaths_v11691 import sale_find_by_name as find_by_name
 from systems.content_registry import NPCS
 from systems.crafting_expansion import CRAFT_MATERIAL_STORAGE_IDS
 from systems.equipment_crafting import MINING_STORAGE_IDS, SHOPS, SHOP_SELLERS

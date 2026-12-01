@@ -29,6 +29,9 @@ CATALOG_MUTATION_COUNTS: Counter[tuple[str, str, str]] = Counter()
 CATALOG_LAST_WRITER: dict[tuple[str, Any], str] = {}
 # Invalidate the live relic index after controlled item catalog changes.
 ITEMS_GENERATION_V11320 = 0
+# Bounded ordered journal for append-only catalogue index updates.
+ITEM_MUTATIONS_V11691 = deque(maxlen=4096)
+ROOM_NAMES_GENERATION_V11691 = 0
 # v116.00.50: mutation-aware room index for static NPCs.
 NPCS_GENERATION_V11650 = 0
 # Only changes that may affect atlas categories rebuild the giant catalog.
@@ -64,17 +67,22 @@ def _at_path(catalog: dict, path: Iterable[Any]):
     return obj
 
 
-def _record(name: str, key: Any, action: str, *, owner: str | None = None, path=()) -> None:
+def _record(name: str, key: Any, action: str, *, owner: str | None = None, path=(), catalog_id=None) -> None:
     name = _validate_catalog_name(name)
     owner = str(owner or _caller_module())
     root_key = key
     if name == "ITEMS":
         global ITEMS_GENERATION_V11320
         ITEMS_GENERATION_V11320 += 1
+        ITEM_MUTATIONS_V11691.append((ITEMS_GENERATION_V11320, catalog_id, key, action, tuple(path)))
+    if name == "ROOMS" and (len(path) <= 1 or path[1] in ("name", "zone")):
+        global ROOM_NAMES_GENERATION_V11691
+        ROOM_NAMES_GENERATION_V11691 += 1
     if name == "NPCS":
         global NPCS_GENERATION_V11650
         NPCS_GENERATION_V11650 += 1
-    if ((name == "ROOMS" and str(key).startswith(
+    if ((name == "ROOMS" and not (len(path) > 1 and path[1] == "exits")
+            and str(key).startswith(
             ("v1500_", "v1600_", "v1700_", "v1300_orc", "uoss_"))
             and not str(key).startswith("v1500_echo_"))
             or (name == "MOB_TEMPLATES" and str(key).startswith(("v1600_", "v1700_")))):
@@ -99,7 +107,7 @@ def catalog_set_path(name: str, catalog: dict, path: Iterable[Any], value: Any, 
         raise ValueError("catalog_set_path requires at least one key")
     parent = _at_path(catalog, path[:-1])
     parent[path[-1]] = value
-    _record(name, path[0], "set", owner=owner, path=path)
+    _record(name, path[0], "set", owner=owner, path=path, catalog_id=id(catalog))
     return value
 
 
@@ -117,10 +125,10 @@ def catalog_update_path(name: str, catalog: dict, path: Iterable[Any], *args, ow
     preview = dict(*args, **kwargs)
     target.update(*args, **kwargs)
     if path:
-        _record(name, path[0], "update", owner=owner, path=path)
+        _record(name, path[0], "update", owner=owner, path=path, catalog_id=id(catalog))
     else:
         for key in preview:
-            _record(name, key, "update", owner=owner, path=(key,))
+            _record(name, key, "update", owner=owner, path=(key,), catalog_id=id(catalog))
     return None
 
 
@@ -133,7 +141,7 @@ def catalog_setdefault_path(name: str, catalog: dict, path: Iterable[Any], key: 
     value = target.setdefault(key, default)
     root_key = path[0] if path else key
     if not existed:
-        _record(name, root_key, "setdefault", owner=owner, path=path + (key,))
+        _record(name, root_key, "setdefault", owner=owner, path=path + (key,), catalog_id=id(catalog))
     return value
 
 
@@ -151,7 +159,7 @@ def catalog_pop_path(name: str, catalog: dict, path: Iterable[Any], key: Any, *d
         value = target.pop(key)
     if existed:
         root_key = path[0] if path else key
-        _record(name, root_key, "pop", owner=owner, path=path + (key,))
+        _record(name, root_key, "pop", owner=owner, path=path + (key,), catalog_id=id(catalog))
     return value
 
 
@@ -184,7 +192,7 @@ def catalog_aug_path(name: str, catalog: dict, path: Iterable[Any], op_name: str
         raise ValueError(f"Unsupported augmented catalog operator: {op_name}")
     result = op(parent[path[-1]], value)
     parent[path[-1]] = result
-    _record(name, path[0], "aug", owner=owner, path=path)
+    _record(name, path[0], "aug", owner=owner, path=path, catalog_id=id(catalog))
     return result
 
 
