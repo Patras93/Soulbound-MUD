@@ -4,7 +4,6 @@ from __future__ import annotations
 # Stałe używane przez metody zachowane w tej fasadzie są importowane jawnie.
 from core.progression_600 import CHARACTER_MAX_LEVEL
 from core.mines_threat import EXP_AREA_BASE_CATEGORY, EXP_AREA_TARGET_POWER
-from world.dynamic_content import EXP_AREAS
 from .exp_terrain_parts_v109.dependencies import *
 from .exp_terrain_parts_v109 import (
     ExpSafetyV109Mixin,

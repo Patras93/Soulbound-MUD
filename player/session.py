@@ -229,13 +229,38 @@ class Session(
         now = time.monotonic()
         if cache and cache[0] == stamp and now - cache[1] < 3600.0:
             return cache[2]
-        # Floor generation frequently grows ROOMS by ~100 entries. Rebuild
-        # the public indexes, but reuse pure aliases for unchanged metadata;
-        # no stale destinations or old room objects are carried forward.
+        # Only provable controlled additions can extend the existing index.
+        # Other changes retain the old complete comparison, including the
+        # hourly safety refresh and untracked length changes.
         previous = cache[3] if cache and cache[0][0] == stamp[0] and len(cache) > 3 else {}
-        signatures = {}
-        zones, exact, aliases = {}, {}, {}
-        for rid, room in ROOMS.items():
+        append_keys = None
+        if (cache and len(cache) > 4 and cache[4] is ROOMS
+                and now - cache[1] < 3600.0 and stamp[3] > cache[0][3]):
+            records = [row for row in catalog_mutations.ROOM_NAME_MUTATIONS_V11693
+                       if row[0] > cache[0][3]]
+            count = stamp[3] - cache[0][3]
+            if (len(records) == count and records[0][0] == cache[0][3] + 1
+                    and records[-1][0] == stamp[3]
+                    and all(cid == id(ROOMS) and rid in ROOMS and rid not in previous
+                            for _, cid, rid in records)):
+                keys = list(dict.fromkeys(rid for _, _, rid in records))
+                if len(ROOMS) == len(previous) + len(keys):
+                    from itertools import islice
+                    tail = list(islice(reversed(ROOMS), len(keys)))
+                    if set(tail) == set(keys):
+                        append_keys = list(reversed(tail))
+        if append_keys is None:
+            signatures = {}
+            zones, exact, aliases = {}, {}, {}
+            source = ROOMS.items()
+        else:
+            # This is synchronous; no other task can see an incomplete update.
+            Session._v11644_room_index = None
+            signatures = previous
+            zones, exact, aliases = cache[2]
+            source = ((rid, ROOMS[rid]) for rid in append_keys)
+        changed_zones = set()
+        for rid, room in source:
             signature = (room['name'], room.get('zone', ''))
             old = previous.get(rid)
             if old is not None and old[0] == signature:
@@ -248,13 +273,17 @@ class Session(
                 signatures[rid] = (signature, z, names, sort_name)
             if z:
                 zones.setdefault(z, []).append(rid)
+                changed_zones.add(z)
             aliases[rid] = names
             for alias in names:
                 exact.setdefault(alias, []).append(rid)
-        for rows in zones.values():
-            rows.sort(key=lambda rid: signatures[rid][3])
+        for zone in changed_zones:
+            zones[zone].sort(key=lambda rid: signatures[rid][3])
         data = (zones, exact, aliases)
-        Session._v11644_room_index = (stamp, now, data, signatures)
+        # Keep the original rebuild time across incremental updates, so the
+        # periodic full safety refresh cannot be postponed indefinitely.
+        built_at = now if append_keys is None else cache[1]
+        Session._v11644_room_index = (stamp, built_at, data, signatures, ROOMS, {})
         return data
 
     def find_guide_npc(self, query):
@@ -295,9 +324,17 @@ class Session(
             return super().find_room_matches(query)
         if q in exact:
             return sorted(set(exact[q]), key=lambda rid: ROOMS[rid]['name'].lower())
+        memo = self._v11644_room_index[5]
+        if q in memo:
+            return list(memo[q])
         partial = [rid for rid, names in aliases.items()
                    if any(q in name for name in names)]
-        return sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
+        result = sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
+        if len(result) <= 256:
+            if len(memo) >= 256:
+                memo.pop(next(iter(memo)))
+            memo[q] = tuple(result)
+        return result
 
     def shortest_path(self, start_room, target_room):
         from core.perf_diagnostics_v11320 import performance_phase
@@ -350,6 +387,8 @@ class Session(
         # Long lists are paged for NVDA. Their source is the LIVE world, not
         # the obsolete 14-profession literal or a historical 11-dungeon list.
         import re
+        from systems.seasons_v117 import active_month, available
+        month=active_month()
         from core.classes_skills import ROOMS
         from core.bootstrap_economy_professions import TOOL_PROFESSION_MAP
         from systems.content_registry import NPCS
@@ -405,19 +444,19 @@ class Session(
                     await self.send(f'Następna: prowadz lista profesje {page+1}.')
                 return
             if kind in ('tereny','regions','regiony','zones'):
-                items = sorted({str(r.get('zone') or '') for r in ROOMS.values() if r.get('zone')},
+                items = sorted({str(r.get('zone') or '') for rid,r in ROOMS.items() if r.get('zone') and available(rid,month)},
                                key=self.normalize_room_query)
                 heading, cmd = 'TERENY', 'tereny'
             elif kind in ('npc','npcs','postacie'):
                 items = sorted({str(n.get('name')) for n in NPCS.values()
-                                if n.get('name') and n.get('room') in ROOMS},
+                                if n.get('name') and n.get('room') in ROOMS and available(n.get('room'),month)},
                                key=self.normalize_room_query)
                 heading, cmd = 'NPC', 'npc'
             else:
                 # Pagination also bounds the old unmanageable 215k-character
                 # `prowadz lista wszystko` stream. Real rooms remain searchable.
                 items = sorted({str(r.get('name') or rid) for rid,r in ROOMS.items()
-                                if not rid.startswith(('crypt_floor_','astral_floor_',
+                                if available(rid,month) and not rid.startswith(('crypt_floor_','astral_floor_',
                                 'mythic_crypt_floor_','mythic_astral_floor_'))},
                                key=self.normalize_room_query)
                 heading, cmd = 'WSZYSTKIE LOKACJE', 'wszystko'
@@ -508,3 +547,6 @@ class Session(
 # v12.00.8: game-mechanics-preserving sound events layered above audited methods.
 from systems.v115.optional_sound import install_sound_hooks_v1208 as _sound_install_v1208
 _sound_install_v1208(Session)
+# v117: additive calendar/encounter guards after the native sound hooks.
+from systems.seasons_v117 import install_session as _install_session_v117
+_install_session_v117(Session)

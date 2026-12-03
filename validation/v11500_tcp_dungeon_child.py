@@ -54,6 +54,7 @@ def main():
         if str(self.character.name)=='Testtcp1':
             self.character.room_id=START_ROOM
             self.server.db.save_character(self.character)
+            self.server.world.room_mobs(LAST_ROOM)  # explicit room activation in isolated fixture
             candidates=[m for m in self.server.world.mobs.values()
                         if m.alive and m.room_id==LAST_ROOM and is_authored_warden_template(
                             m.template_id,MOB_TEMPLATES[m.template_id],REGION)]

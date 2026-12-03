@@ -18,7 +18,8 @@ class ExpTerrainUIV109Mixin:
 
             # Najpierw dokładna nazwa strefy.
             exact_zones = []
-            for room in ROOMS.values():
+            for rid,room in ROOMS.items():
+                if not season_available_v117(rid):continue
                 zone = room.get("zone", "")
                 if q == self.normalize_description_query(zone):
                     exact_zones.append(zone)
@@ -90,7 +91,7 @@ class ExpTerrainUIV109Mixin:
             raw = str(query or "").strip()
             if not raw or self.normalize_description_query(raw) == "info":
                 zones = sorted(
-                    {room.get("zone", "") for room in ROOMS.values() if room.get("zone")},
+                    {room.get("zone", "") for rid,room in ROOMS.items() if room.get("zone") and season_available_v117(rid)},
                     key=self.normalize_description_query,
                 )
                 await self.send("INFORMACJE O TERENIE")

@@ -134,7 +134,14 @@ def main():
         assert all(sum(CLASS_STARTING_STAT_BONUSES[c[0]].values())==9 for c in CLASS_SPECS)
         assert all(sum(r[3])==50 for r in RACE_SPECS)
         assert len(TOOL_PROFESSION_MAP)==len(TOOL_ACTION_BASE_SECONDS)==len(TOOL_ACTION_MIN_SECONDS)==38
-        assert len(server.QUESTS)==15136,len(server.QUESTS)
+        from systems.seasons_v117 import NEW, SPECS
+        expected_seasonal={NEW+slug+"_quest_"+str(i)
+                           for slug,*_ in SPECS for i in range(1,4)}
+        actual_seasonal={qid for qid in server.QUESTS if qid.startswith(NEW)}
+        assert len(expected_seasonal)==21
+        assert actual_seasonal==expected_seasonal, (expected_seasonal-actual_seasonal, actual_seasonal-expected_seasonal)
+        assert len(server.QUESTS)-len(actual_seasonal)==15136,len(server.QUESTS)
+        assert len(server.QUESTS)==15157,len(server.QUESTS)
         assert sum(1 for q in server.QUESTS if q.startswith('v11100_holiday_'))==36
         # Do not let the frozen v104 report mask missing renewals in
         # any post-v107 quest; all explicit cooldowns must be positive.
@@ -291,7 +298,7 @@ def main():
             if instance is not None:
                 instance.db.conn.close()
             server._BOOT_SOCKET.close()
-        print('CURRENT-ONLY RUNTIME PASS: 38 klas, 38 ras, 15136 questow, '
+        print('CURRENT-ONLY RUNTIME PASS: 38 klas, 38 ras, 15157 questow (15136 + 21 sezonowych), '
               '5 tabel SQLite, 8 narzędzi/8 wyrobów, 38 pul zadań gildyjnych, 38 unikalnych profili EQ; '
               f'{round(time.monotonic()-t,2)} sek. 127.0.0.1 tylko test',flush=True)
         # The test's server created helper threads; terminate the disposable

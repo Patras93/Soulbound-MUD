@@ -247,7 +247,7 @@ class World:
                     tpl["max_hp"] = max(1, int(authored.get("max_hp", 1) or 1))
                     tpl["damage"] = max(1, int(authored.get("damage", 1) or 1))
 
-    def __init__(self):
+    def __init__(self, *, lazy=False):
         from data.mobs import MOB_TEMPLATES  # canonical current dependency
         import random  # explicit current dependency
         import time  # explicit current dependency
@@ -275,7 +275,10 @@ class World:
         # v0.36.2: initial open-world spawns use the CURRENT room stage, not only
         # the shared base template's earliest spawn. This keeps terrain 100+
         # and endgame regions from inheriting low-level combat numbers.
-        for room_id, template_id in list(MOB_SPAWNS):
+        if lazy:
+            from systems.lazy_rooms_v11702 import LazyRooms
+            self.lazy_rooms_v11702 = LazyRooms(self, MobState, MOB_SPAWNS)
+        for room_id, template_id in (() if lazy else list(MOB_SPAWNS)):
             template_id = resolve_world_spawn_template(template_id)
             spawn_template_id = self._terrain_scaled_template_v0362(room_id, template_id)
             counts[(room_id, spawn_template_id)] = counts.get((room_id, spawn_template_id), 0) + 1
@@ -438,6 +441,10 @@ class World:
         existing = self.mobs.get(key)
         if existing is not None:
             return existing
+        lazy = getattr(self, "lazy_rooms_v11702", None)
+        if lazy is not None:
+            lazy.register(room_id, spawn_template_id, key)
+            return self.mobs.get(key)
         template_id = self._elite_spawn_template_v11338(spawn_template_id)
         v0190_apply_combat_template(MOB_TEMPLATES[template_id])
         self._restore_v105_authored_stage(room_id, template_id)
@@ -697,6 +704,9 @@ class World:
     def remove_v029_nemesis(self, account_id):
         from data.mobs import MOB_TEMPLATES  # canonical current dependency
         account_id = int(account_id)
+        lazy = getattr(self, "lazy_rooms_v11702", None)
+        if lazy is not None:
+            lazy.remove_nemesis(account_id)
         for key, mob in list(self.mobs.items()):
             tmpl = MOB_TEMPLATES.get(mob.template_id, {})
             if int(tmpl.get("v029_nemesis_owner_account_id", 0) or 0) == account_id:
@@ -1085,6 +1095,10 @@ class World:
                 self._register_runtime_spawn(room_id,guard_id)
             return True
         if room_id in ROOMS:
+            lazy = getattr(self, "lazy_rooms_v11702", None)
+            if lazy is not None and not lazy.is_occupied(room_id):
+                self._generatorize_runtime_room(room_id)
+                return True
             self._ensure_awakening_war_event_v1300(room_id)
             self._ensure_city_world_event_v12812(room_id)
             self._ensure_invasion_v1600(room_id)
@@ -1441,6 +1455,8 @@ class World:
         # Per-tick local caches: no stale catalog data survives this tick.
         template_can_wander = {}
         room_candidates = {}
+        lazy = getattr(self, "lazy_rooms_v11702", None)
+        occupied = lazy.occupied() if lazy is not None else None
         # Static exits vastly outlive the 15-second mob wander tick. Keep a
         # bounded per-world index; a changed graph length, room metadata or
         # exit map invalidates the appropriate candidate snapshot.
@@ -1461,6 +1477,8 @@ class World:
             if mob is None:
                 continue
             if not mob.alive or mob.engaged_by:
+                continue
+            if occupied is not None and (mob.room_id not in occupied or mob.home_room_id not in occupied):
                 continue
             # v116.69: all procedural-infinite dungeon rooms are explicitly
             # non-wanderable. Skip their due-timer, template roll and neighbor
@@ -1515,6 +1533,7 @@ class World:
             candidates = [
                 target for target in candidates_for_room
                 if live_counts.get(target, 0) < MOB_WANDER_ROOM_CAP
+                and (occupied is None or target in occupied)
             ]
             if not candidates:
                 continue
@@ -2461,3 +2480,6 @@ def _v11690_prepare_room(self, room_id):
 
 World.ensure_runtime_room = _v11690_prepare_room
 
+# v117: seasonal availability and room-local population slots.
+from systems.seasons_v117 import install_world as _install_world_v117
+_install_world_v117(World,MobState)
