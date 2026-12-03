@@ -1,3 +1,14 @@
+v117.00.5 — CHATA ZIELARKI I WYDAJNOŚĆ
+
+- Zawiera całą poprawkę 117.00.4, bez konieczności instalowania wersji pośredniej.
+- Guide: wyszukiwanie po unikalnych aliasach; zachowana kolejność i reguły dopasowania.
+- Expareas: powtórne obliczenia progu terenu współdzielone wyłącznie w ramach jednego polecenia i aktualnego katalogu; oddawanie sterowania pętli co osiem wierszy.
+- EQ: wspólny synchroniczny snapshot odczytów końcowego podsumowania; brak cache podczas wysyłania TCP i pomiędzy komendami. Nie zmieniono formuł ani treści.
+
+v117.00.4 — CHATA ZIELARKI
+
+- Chata Zielarki nie jest już miejscem zbioru ziół; usunięto ją z listy terenów i atlasu. Zbiór ręczny, automatyczny i sezonowe rozkwity nie działają w chacie. Sklep, NPC, alchemia i drogi bez zmian.
+
 v117.00.3 — POPRAWKA PREDEPLOY — KANDYDAT DO PREDEPLOY
 
 - Aktualny test startu serwera wymaga 15 136 dotychczasowych questów i dokładnie 21 świątecznych o oczekiwanych ID (razem 15 157). Nie wyłączono żadnej bramki ani nie zmieniono mechaniki gry.

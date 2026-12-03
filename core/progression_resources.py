@@ -907,7 +907,7 @@ AUTO_WOODCUTTING_ROUTE = (
 AUTO_HERBALISM_ROUTE = (
     "meadow", "mint_meadow", "flower_meadow", "lakeside_meadow",
     "riverbank", "lake_shore", "whisper_grove",
-    "herbalist_hut", "old_road", "deep_grove",
+    "old_road", "deep_grove",
 )
 
 WOODCUTTING_ROOMS = {"lumberjack_camp", "meadow", "whisper_grove", "deep_grove", "old_road"}
@@ -915,7 +915,7 @@ MEADOW_HERBALISM_ROOMS = {
     "meadow", "mint_meadow", "flower_meadow", "lakeside_meadow"
 }
 HERBALISM_ROOMS = {
-    "herbalist_hut", "meadow", "mint_meadow", "flower_meadow",
+    "meadow", "mint_meadow", "flower_meadow",
     "lakeside_meadow", "whisper_grove", "deep_grove",
     "riverbank", "lake_shore", "old_road"
 }

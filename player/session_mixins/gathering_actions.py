@@ -808,6 +808,9 @@ class SessionGatheringActionsMixin:
                 )
 
     async def gather_herb(self, from_auto=False):
+            if self.character.room_id == "herbalist_hut":
+                await self.send("W Chacie Zielarki nie zbiera się ziół. Wyjdź na teren zielarski.")
+                return
             if self.combat_mob_key:
                 await self.send("Nie możesz zbierać ziół podczas walki.")
                 return
@@ -840,6 +843,9 @@ class SessionGatheringActionsMixin:
             )
             await asyncio.sleep(action_seconds)
 
+            if self.character.room_id == "herbalist_hut":
+                await self.send("Zbiór przerwany: w Chacie Zielarki nie zbiera się ziół.")
+                return
             base_item_id = self.herbalism_loot(
                 old_level, self.character.room_id
             )

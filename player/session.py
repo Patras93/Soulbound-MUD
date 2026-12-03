@@ -327,10 +327,15 @@ class Session(
         memo = self._v11644_room_index[5]
         if q in memo:
             return list(memo[q])
-        partial = [rid for rid, names in aliases.items()
-                   if any(q in name for name in names)]
+        # Search distinct normalized aliases once, not every room's aliases.
+        # Preserve the old room insertion order before the historical sort.
+        matched = set()
+        for name, ids in exact.items():
+            if q in name:
+                matched.update(ids)
+        partial = [rid for rid in aliases if rid in matched] if matched else []
         result = sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
-        if len(result) <= 256:
+        if len(result) <= 1024:
             if len(memo) >= 256:
                 memo.pop(next(iter(memo)))
             memo[q] = tuple(result)
@@ -371,11 +376,41 @@ class Session(
         # equipment, five effective stats and the SQLite bank for every row.
         # This snapshot lives ONLY during this command; combat/level changes
         # are visible to the very next request.
+        import asyncio
         self._v11644_expareas_power = self.combat_xp_power_v023()
+        self._v11705_exp_targets = (asyncio.current_task(), {})
         try:
             return await super().show_exp_areas(query)
         finally:
             self.__dict__.pop('_v11644_expareas_power', None)
+            self.__dict__.pop('_v11705_exp_targets', None)
+
+    def exp_area_target_power(self, area, room_id=None):
+        # One list can request an area's entry threat several times. Cache
+        # only for the owning command and the current catalogue/calendar.
+        scope = self.__dict__.get('_v11705_exp_targets')
+        if scope is None or room_id:
+            return super().exp_area_target_power(area, room_id=room_id)
+        import asyncio
+        from data import catalog_mutations as cm
+        from core.classes_skills import ROOMS
+        from core.mines_threat import EXP_AREA_TARGET_POWER
+        from systems.content_registry import MOB_SPAWNS
+        from systems.seasons_v117 import active_month
+        if asyncio.current_task() is not scope[0]:
+            return super().exp_area_target_power(area, room_id=room_id)
+        stamp = (id(ROOMS), len(ROOMS), cm.ROOM_NAMES_GENERATION_V11691,
+                 id(MOB_SPAWNS), len(MOB_SPAWNS), active_month(),
+                 cm.CATALOG_MUTATION_COUNTS.total())
+        key = (str(area.get('id')), str(area.get('guide')), area.get('soul_min'),
+               EXP_AREA_TARGET_POWER.get(area.get('id')), stamp)
+        cache = scope[1]
+        if key not in cache:
+            cache[key] = super().exp_area_target_power(area, room_id=room_id)
+        return cache[key]
+
+    async def equipment(self, mode=''):
+        return await self.equipment_v11705(mode)
 
     def character_progression_power(self):
         snapshot = self.__dict__.get('_v11644_expareas_power')
