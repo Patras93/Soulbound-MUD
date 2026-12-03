@@ -172,6 +172,10 @@ class SessionExpTerrainMixin(
                 EXP_AREAS,
                 1,
             ):
+                # Stream large lists without monopolising the game loop.
+                if number % 8 == 1:
+                    import asyncio
+                    await asyncio.sleep(0)
                 marker = (
                     " Polecane dla ciebie."
                     if self.exp_area_recommended(area)

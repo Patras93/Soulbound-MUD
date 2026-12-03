@@ -1080,6 +1080,8 @@ def active_profession_event_for_room(room_id, tool_type, now=None):
     The permanent Deep Mine and ordinary authored profession rooms remain unchanged.
     """
     import world.generation_systems as _current_generation_systems  # explicit optional dependency
+    if room_id == "herbalist_hut" and tool_type == "herbalism":
+        return None  # interior is a shop/workshop, never a gathering site
     expected = {
         "fish_run": "fishing", "herb_bloom": "herbalism",
         "rich_vein": "mining", "forest_growth": "woodcutting",
