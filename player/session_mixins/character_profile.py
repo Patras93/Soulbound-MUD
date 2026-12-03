@@ -235,6 +235,21 @@ class SessionCharacterProfileMixin:
                 "niemożliwe do zapisania EXP pozostaje w banku."
             )
 
+    def score_vitals_v11693(self):
+            from core.perf_diagnostics_v11320 import profile_reads_v11693, performance_phase
+            with performance_phase('score_vitals'), profile_reads_v11693(self):
+                return (f"HP: {self.current_hp} z {self.max_hp()}.",
+                        f"Mana: {self.current_mana} z {self.max_mana()}.")
+
+    def score_attributes_v11693(self):
+            from core.perf_diagnostics_v11320 import profile_reads_v11693, performance_phase
+            with performance_phase('score_attributes'), profile_reads_v11693(self):
+                return (f"Siła: {self.effective_strength()}.",
+                        f"Zręczność: {self.effective_dexterity()}.",
+                        f"Kondycja: {self.effective_constitution()}.",
+                        f"Inteligencja: {self.effective_intelligence()}.",
+                        f"Siła Woli: {self.effective_willpower()}.")
+
     async def show_score(self):
             """Czytelne podsumowanie rzeczywistej progresji postaci i Duszy."""
             c = self.character
@@ -280,14 +295,11 @@ class SessionCharacterProfileMixin:
                     )
             await self.send(f"Soul Tier: {c.soul_tier} (bez limitu) — {soul_tier_title_for_class(c.soul_tier, c.class_name)}.")
             await self.send(f"Soul Weapon Mastery: {c.soul_weapon_mastery_level} ({current_cap_label('bron_duszy')}). XP: {c.soul_weapon_mastery_xp} z {c.soul_weapon_mastery_xp_to_next() if can_grow("bron_duszy", c.soul_weapon_mastery_level) else 0}.")
-            await self.send(f"HP: {self.current_hp} z {self.max_hp()}.")
-            await self.send(f"Mana: {self.current_mana} z {self.max_mana()}.")
+            for line in self.score_vitals_v11693():
+                await self.send(line)
             await self.send(await self.active_effects_status_text_v11331())
-            await self.send(f"Siła: {self.effective_strength()}.")
-            await self.send(f"Zręczność: {self.effective_dexterity()}.")
-            await self.send(f"Kondycja: {self.effective_constitution()}.")
-            await self.send(f"Inteligencja: {self.effective_intelligence()}.")
-            await self.send(f"Siła Woli: {self.effective_willpower()}.")
+            for line in self.score_attributes_v11693():
+                await self.send(line)
             await self.send(f"Charyzma: {c.charisma}.")
             await self.send(
                 "Portfel: "

@@ -32,6 +32,7 @@ ITEMS_GENERATION_V11320 = 0
 # Bounded ordered journal for append-only catalogue index updates.
 ITEM_MUTATIONS_V11691 = deque(maxlen=4096)
 ROOM_NAMES_GENERATION_V11691 = 0
+ROOM_NAME_MUTATIONS_V11693 = deque(maxlen=8192)
 # v116.00.50: mutation-aware room index for static NPCs.
 NPCS_GENERATION_V11650 = 0
 # Only changes that may affect atlas categories rebuild the giant catalog.
@@ -78,6 +79,7 @@ def _record(name: str, key: Any, action: str, *, owner: str | None = None, path=
     if name == "ROOMS" and (len(path) <= 1 or path[1] in ("name", "zone")):
         global ROOM_NAMES_GENERATION_V11691
         ROOM_NAMES_GENERATION_V11691 += 1
+        ROOM_NAME_MUTATIONS_V11693.append((ROOM_NAMES_GENERATION_V11691, catalog_id, key))
     if name == "NPCS":
         global NPCS_GENERATION_V11650
         NPCS_GENERATION_V11650 += 1

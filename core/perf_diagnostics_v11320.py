@@ -11,6 +11,24 @@ from contextlib import contextmanager
 from functools import wraps
 from time import perf_counter, process_time
 
+
+@contextmanager
+def profile_reads_v11693(actor):
+    """One synchronous read-only calculation; never span a network await."""
+    previous = {}
+    for key in ('_read_only_equipment_cache_v1262', '_burst_reads_v11681'):
+        previous[key] = (key in vars(actor), getattr(actor, key, None))
+        if previous[key][1] is None:
+            setattr(actor, key, {})
+    try:
+        yield
+    finally:
+        for key, (had, value) in previous.items():
+            if had:
+                setattr(actor, key, value)
+            else:
+                vars(actor).pop(key, None)
+
 _ACTIVE = ContextVar('sb_perf_current_command_v11320', default=None)
 
 @dataclass

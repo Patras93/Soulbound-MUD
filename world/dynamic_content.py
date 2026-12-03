@@ -2902,3 +2902,11 @@ _v116_guild_training_access(ROOMS)
 # Trzy historyczne wewnątrzstrefowe ścieżki powrotne; bez zmian bram bossów.
 from systems.current_world_perimeter import install_historical_return_paths as _v116_historical_returns
 _v116_historical_returns(ROOMS)
+
+# v117: keep the complete published catalog internally; calendar gates its live routes.
+if _sb111_world_enabled():
+    from systems.seasons_v117 import install_catalog as _v117_install
+    EXP_AREAS = EXP_AREAS + _v117_install(
+        ROOMS, MOB_TEMPLATES, MOB_SPAWNS, EXP_ZONE_AREA_ID, EXP_AREA_BASE_CATEGORY,
+        GUIDE_DESTINATION_ALIASES,
+        __import__('core.mines_threat', fromlist=['EXP_AREA_TARGET_POWER']).EXP_AREA_TARGET_POWER, NPCS, QUESTS, ITEMS)

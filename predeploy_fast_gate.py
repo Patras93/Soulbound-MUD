@@ -165,6 +165,12 @@ def run():
     assert catalog_latency_test() == 40
     from validation.current_sale_discovery_guide_v11691_regression import run as hotpaths_test
     assert hotpaths_test() == 50
+    from validation.current_room_score_latency_v11693_regression import run as room_score_test
+    assert room_score_test() == 33
+    from validation.current_seasons_v117_regression import run as seasons_test
+    assert seasons_test() == 38
+    from validation.current_lazy_rooms_v11702_regression import run as lazy_rooms_test
+    assert lazy_rooms_test() == 27
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

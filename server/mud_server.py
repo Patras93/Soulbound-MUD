@@ -92,8 +92,12 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # v12.00.4: restore additive live rooms/mobs/exits BEFORE World() spawns.
         from systems.published_world_content import PublishedWorldContent
         self.published_world_content = PublishedWorldContent(self.db)
-        self.world = World()
+        self.world = World(lazy=True)
         self.sessions = set()
+        self.world.lazy_rooms_v11702.occupants = lambda: {
+            s.character.room_id for s in tuple(self.sessions)
+            if not s.closed and s.character is not None
+        }
         self._stopping_v11687 = False
         self._client_tasks_v11687 = {}
         self._shutdown_errors_v11687 = []
@@ -493,7 +497,7 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
                     # Catch up in ONE mob scan (at most ten 10% ticks), without
                     # respawning or fully healing a mob during live combat.
                     missed = min(10, int((time.monotonic() - idle_since) // 15.0))
-                    if missed:
+                    if missed and not hasattr(self.world, "lazy_rooms_v11702"):
                         self.regenerate_idle_mobs_v1405(ticks=missed)
                 except asyncio.CancelledError:
                     raise
@@ -681,8 +685,12 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
 
     async def performance_watchdog_v11320(self):
         """Observe event-loop starvation without touching gameplay or DB."""
+        import gc
+        from time import process_time
         loop = asyncio.get_running_loop()
         interval = 0.5
+        previous_cpu = process_time()
+        previous_gc = tuple(row['collections'] for row in gc.get_stats())
         expected = loop.time() + interval
         last_report = -1e12
         while True:
@@ -690,8 +698,16 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
             now = loop.time()
             lag = max(0.0, now - expected)
             expected = now + interval
+            cpu = process_time()
+            collections = tuple(row['collections'] for row in gc.get_stats())
+            cpu_delta = max(0.0, cpu - previous_cpu)
+            gc_delta = tuple(max(0, new - old) for new, old in zip(collections, previous_gc))
+            previous_cpu, previous_gc = cpu, collections
             if lag >= 0.25 and now - last_report >= 10.0:
                 print(f'[PERF LOOP LAG] blokada petli={lag:.3f}s (bez danych graczy)', flush=True)
+                state = 'active' if self._players_in_world_v11645() else 'idle'
+                print(f'[PERF LOOP CONTEXT v11693] world={state}; wall={interval+lag:.3f}s; '
+                      f'CPU_procesu={cpu_delta:.3f}s; GC={gc_delta} (bez danych graczy)', flush=True)
                 last_report = now
 
     async def run(self):
@@ -707,6 +723,7 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # Runtime item additions update it incrementally, not during startup again.
         from systems.current_hotpaths_v11691 import prepare_sale_index
         prepare_sale_index(ITEMS)
+        Session.__new__(Session)._v11644_get_room_index()
         boot_socket = take_boot_socket()
         if boot_socket is not None:
             server = await asyncio.start_server(self.accept_client_v11687, sock=boot_socket)
@@ -756,3 +773,7 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
                 await asyncio.gather(*(t for t in (serve_task, stop_task) if t is not None), return_exceptions=True)
                 if control is not None:
                     await control.close()
+
+# v117: calendar task shares the normal shutdown lifecycle of the world loop.
+from systems.seasons_v117 import install_server as _install_server_v117
+_install_server_v117(MudServer)

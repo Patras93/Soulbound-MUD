@@ -46,6 +46,7 @@ def main():
         if str(self.character.name)=='Testtcp1':
             self.character.room_id=BOSS_ROOM
             self.server.db.save_character(self.character)
+            self.server.world.room_mobs(BOSS_ROOM)  # explicit room activation in isolated fixture
             matches=[mob for mob in self.server.world.mobs.values()
                 if mob.alive and mob.room_id==BOSS_ROOM
                 and BOSS_ID in quest_kill_targets_v0389(mob.template_id)]

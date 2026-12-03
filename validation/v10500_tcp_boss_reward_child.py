@@ -52,6 +52,7 @@ def main():
             self.server.db.save_character(self.character)
             if stage=='battle':
                 mid=f'v10500_{slug}_boss_1'
+                self.server.world.room_mobs(room)  # explicit room activation in isolated fixture
                 matches=[m for m in self.server.world.mobs.values()
                          if m.alive and m.room_id==room and mid in quest_kill_targets_v0389(m.template_id)]
                 assert len(matches)==1,(mid,len(matches))

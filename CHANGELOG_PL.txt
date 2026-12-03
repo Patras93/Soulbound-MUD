@@ -1,3 +1,36 @@
+v117.00.3 — POPRAWKA PREDEPLOY — KANDYDAT DO PREDEPLOY
+
+- Aktualny test startu serwera wymaga 15 136 dotychczasowych questów i dokładnie 21 świątecznych o oczekiwanych ID (razem 15 157). Nie wyłączono żadnej bramki ani nie zmieniono mechaniki gry.
+
+v117.00.2 — LAZY SPAWN — KANDYDAT DO PREDEPLOY
+
+- Serwer Windows i Linux uruchamia World(lazy=True). Start nie instancjonuje aktywnych potworów; indeks przechowuje wyłącznie definicje spawnów. Historyczny tryb World() pozostaje do audytów katalogów. Podgląd mapy i przygotowanie nieodwiedzonego piętra rejestrują definicje bez instancjonowania mobów.
+- Pierwsze wejście (także teleport, ciche prowadzenie i drużyna) tworzy wspólne sloty. Normalne expowiska zachowują 4–6 mobów, wcześniejsze większe grupy bez redukcji. Ostatni gracz wychodzi: po 30 sekundach i następnym sprawdzeniu co 2 s niezaangażowane moby przechodzą do uśpionego stanu. HP, klucze, statusy, etapy bossów, terminy odrodzenia i identyfikatory AUTO LVL nie są resetowane. Naturalne leczenie jest odtwarzane według upływu czasu; respawn obsługuje dotychczasowy World.refresh. Żaden dodatkowy EXP ani łup nie jest generowany przez wybudzenie.
+- Pętle odświeżania, AI i regeneracji iterują aktywne obiekty, a nie wszystkie definicje. Wędrówki tylko pomiędzy aktualnie zajętymi pokojami; bez auto-agro. Puste pokoje po okresie ochronnym nie mają aktywnych obiektów mobów. Zdarzenia sezonowe nie tworzą masowo mobów przy zmianie daty; zamknięte lokacje nie są aktywowane. Stan uśpienia jest sesyjny, w RAM, tak jak dawny stan walki — nie jest nową bazą trwałą po restarcie.
+- Zachowane daty, mapy i dekoracje v117.00.1. Brak migracji SQLite. Dostosowane trzy izolowane historyczne fixture TCP do jawnego wybudzenia pokoju przed ustawieniem HP testowego bossa. Nowa obowiązkowa regresja Lazy Spawn w PREDEPLOY.
+- Lokalny test integracyjny na pełnym katalogu: 40 282 pokoje, 24 775 definicji spawnów, 0 aktywnych mobów po starcie, Stary Trakt: 6 aktywnych, 0 po uśpieniu, 6 po powrocie z zachowanym HP. Nowa regresja Lazy Spawn: 27/27 PASS (izolowany katalog, rzeczywiste metody World i refresh). Pełny PREDEPLOY 60/60 PLUS i testy LIVE nadal obowiązkowe. Nie wykonano pomiaru obciążenia na produkcyjnym Windows ani pełnej sesji wieloosobowej.
+
+---
+
+v117.00.1 — CZTERY PORY ROKU — KANDYDAT DO PREDEPLOY
+
+- Coroczny kalendarz czasu Europe/Warsaw. Boże Narodzenie 19 XII–7 I włącznie; choinki tylko jako dekoracje opisowe. Pozostałe historyczne expowiska miesięczne czynne w odpowiednich miesiącach; styczeń od 8 I. Brama Wydarzeń otwiera wyłącznie bieżące przejścia. Filtrowanie expowisk i wyszukiwania lokacji, blokada wejścia i powrót ze zamkniętego wydarzenia do Świątyni.
+- Siedem nowych map (1656 pokoi), 28 szablonów mobów, siedmiu bossów, 21 zadań, bombki i pamiątki. Cztery mapy ze stałym zakresem, trzy AUTO LVL z poziomem najwyższego obecnego uczestnika walki, bez progu wejścia. Zachowane bezpieczne limity liczb i dotychczasowe mechanizmy nagród.
+- Globalne uzupełnianie zwykłych pokoi walki do 4–6 slotów odrodzenia na żądanie; bez mnożenia bossów, pokojów bez mobów ani redukcji już większych grup. Liczba żywych mobów zależy od walki i odrodzeń. Bez wymuszania auto-agro.
+- Brak migracji schematu SQLite. Lokalna regresja kalendarza, map, połączeń, liczebności i skalowania 38/38 PASS. Wcześniejsza próba integracyjna świata potwierdziła przełączenie XII/I oraz pięć slotów przykładowego pokoju. Pełny PREDEPLOY 60/60 PLUS i testy LIVE nadal obowiązkowe; nie potwierdzono jeszcze wszystkich typów pokojów, walk drużynowych i przełączenia przy zalogowanych graczach. Stałe niesezonowe mapy AUTO LVL nie zostały dodane.
+
+---
+
+v116.00.93 — WYDAJNOŚĆ LOKACJI, SCORE I DIAGNOSTYKA PĘTLI
+
+- Log v116.92: expareas 1,438 s, 173 wyszukiwania lokacji 1,018 s; po rozgrzaniu 175 wyszukiwań 0,005 s. Guide do 1,142 s, głównie room_search. Indeks przygotowywany przed przyjmowaniem graczy. Kontrolowane dopisywanie nowych lokacji aktualizuje tylko dopisane wpisy i sortuje dotknięte strefy. Ograniczony dziennik generacji, weryfikacja tożsamości katalogu, liczby i kolejności nowych wpisów. Zmiana istniejącego pokoju, usunięcie, niepełny dziennik, zmiana rozmiaru bez kontroli lub upływ godziny uruchamia dotychczasową pełną odbudowę. Ograniczony cache częściowych wyników (256 zapytań, maks. 256 ID na wynik), kasowany przy odświeżeniu indeksu. Zachowane aliasy, kolejność, bramki i trasy. Możliwe nieznaczne wydłużenie startu.
+- Score: HP/Mana i pięć statystyk obliczane w dwóch osobnych synchronicznych migawkach odczytów EQ i klas. Aktywne efekty nadal odświeżane pomiędzy nimi. Migawki usuwane przed wysyłaniem tekstu, także przy wyjątku. Wzory, stan i treść komunikatów zachowane; odczyty następnego polecenia są bieżące. Nowe fazy score_vitals i score_attributes.
+- Lag 2,224 s w uśpionym świecie: przyczyna nieustalona. Watchdog dodatkowo raportuje active/idle, czas ścienny, CPU całego procesu i liczbę cykli GC w badanym oknie; nie jest to dowód przyczyny. Bez zmiany GC, harmonogramu, ruchu lub liczby mobów.
+- Lokalna regresja 33/33: 38627 lokacji, dopisanie 114 bez ponownego pełnego skanu, zachowane wyniki i unieważnianie, izolowany odczyt profilu SQLite 7->2. To nie jest pomiar całego score na produkcji. Poprzednie regresje 28/28 i 50/50, STOP 24/24, ruch 14/14, AST 298/298. Pełny Windows PREDEPLOY 60/60 PLUS obowiązkowy.
+- Bez zmian balansu, EXP, cen, nagród, mechaniki poruszania, bazy i BAT/SH.
+
+---
+
 v116.00.92 — NAPRAWA WYDAJNOŚCI INDEKSU NPC
 
 - Dwa PREDEPLOY v116.91 przerwane w kontroli wstępnej: indeks NPC 0,404/0,408 s, skan liniowy 0,482/0,480 s. Obie próby tej samej paczki Windows. Wymóg co najmniej dwukrotnego przyspieszenia pozostaje bez zmian.

@@ -18,7 +18,9 @@ from core.mines_threat import (
 from core.progression_600 import CHARACTER_MAX_LEVEL, SOUL_MAX_LEVEL
 from core.progression_resources import FISHING_ROOMS, HERBALISM_ROOMS, WOODCUTTING_ROOMS, is_mining_room, v0190_mob_stage
 from systems.content_registry import MOB_SPAWNS, MOB_TEMPLATES, NPCS, QUESTS
-from world.dynamic_content import EXP_AREAS
+from world.dynamic_content import EXP_AREAS as _ALL_EXP_AREAS
+from systems.seasons_v117 import VisibleAreas, available as season_available_v117
+EXP_AREAS = VisibleAreas(_ALL_EXP_AREAS)
 
 
 
