@@ -153,6 +153,7 @@ class SessionHelpSystemMixin(HelpHistoryV109Mixin, HelpSkillsV109Mixin):
                 "archeologia / wykop i kartografia / mapuj — profesje eksploracyjne bez limitu poziomów",
                 "statek / zegluj / skarby / handel morski - Ocean 2.0; help ocean pokazuje pełną składnię",
                 "handel morski wez <nr> / oddaj / porzuc - kontrakt morski; objazd lub zmiana wód nie zeruje aktywnego kontraktu",
+                "time / czas - data i godzina serwera oraz UTC; lockouts / zablokowane [bossy|questy] - czas do odnowienia; questy zablokowane - tylko questy.",
                 "superbosses - lista unikalnych Super Bossów i wymagania; Serpentarius wymaga osobistego dotarcia do Deep Dungeon 100; superboss <nazwa> - wejście do odblokowanego wyzwania; help superbossy - zasady",
                 "relic / relikt - zgodne aliasy systemu form Broni Duszy; pełne zarządzanie: forma lista / wybierz / auto / off",
                 "rangi / ranks - pełna lista rang profesji",
