@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Soulbound v0.49.0 Session assembly from focused mixins."""
 from player.session_mixins.minions_party_monitor_v11665 import SessionMinionsPartyMonitorV11665Mixin
+from player.session_mixins.lockouts_v11706 import SessionLockoutsV11706Mixin
 from core.perf_diagnostics_v11320 import equipment_read_snapshot
 
 
@@ -65,6 +66,7 @@ from player.session_mixins.password_recovery_v1222 import SessionPasswordRecover
 
 
 class Session(
+    SessionLockoutsV11706Mixin,
     SessionMinionsPartyMonitorV11665Mixin,
     SessionNoHiresMinionSpellsV11664Mixin,
     SessionAchievementXpV11331Mixin,
@@ -126,6 +128,12 @@ class Session(
     SessionCommandLoopMixin
 ):
     """Player session composed from focused subsystem mixins."""
+
+    async def quests(self, args=""):
+        from network.protocol_gameplay_utils import normalize_lookup_text
+        if normalize_lookup_text(args or "") in ("lockouts", "zablokowane", "odnowienia"):
+            return await self.show_lockouts_v11706("questy")
+        return await super().quests(args)
 
     async def mob_defeated(self, mob):
         # Keep the canonical reward path (including helper XP) unchanged.

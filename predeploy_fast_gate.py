@@ -175,6 +175,8 @@ def run():
     assert hut_test() == 10
     from validation.current_hotpaths_v11705_regression import run as hot11705_test
     assert hot11705_test() == 12
+    from validation.current_lockouts_v11706_regression import run as lockouts_test
+    assert lockouts_test() == 24
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

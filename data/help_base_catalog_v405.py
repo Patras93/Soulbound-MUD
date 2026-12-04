@@ -5,6 +5,7 @@ def make_help_topic_aliases_v405():
     """Build the original v4.00.4 HELP_TOPIC_ALIASES data as a fresh dictionary."""
     return {
         "temat": "tematy", "topics": "tematy",
+        "czas": "time", "zablokowane": "lockouts",
         "kategorie": "kategorie", "categories": "kategorie", "category": "kategorie",
         "all": "wszystko",
         "commands": "komendy", "command": "komendy",
@@ -106,4 +107,9 @@ def make_help_topics_v405():
     catalog.update(professions_equipment.make_topics())
     from data.help_topics_v405 import progression
     catalog.update(progression.make_topics())
+    catalog['time'] = ['time / czas — aktualna data i godzina serwera oraz UTC.',
+                       'lockouts / zablokowane — pozostały czas blokad.']
+    catalog['lockouts'] = ['lockouts / zablokowane — aktywne osobiste blokady superbossów i questów powtarzalnych.',
+                          'lockouts bossy — tylko superbossowie; lockouts questy / questy zablokowane — tylko questy.',
+                          'Odliczanie bazuje na istniejących zapisach konta, nie resetuje blokad i nie omija wymagań.']
     return catalog

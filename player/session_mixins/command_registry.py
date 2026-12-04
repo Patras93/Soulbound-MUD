@@ -184,6 +184,8 @@ COMMAND_REGISTRY = {
     'gauntlet': ('start_gauntlet_v020', (COMMAND_TEXT,), {}),
     'mythicbosses': ('show_mythic_bosses_v020', (), {}),
     'superbosses': ('show_superbosses_v11135', (COMMAND_TEXT,), {}),
+    'time': ('show_server_time_v11706', (), {}),
+    'lockouts': ('show_lockouts_v11706', (COMMAND_TEXT,), {}),
     'superboss': ('enter_superboss_v11138', (COMMAND_TEXT,), {}),
     'deepdungeon': ('show_uoss_deep_dungeon_status_v11331', (COMMAND_TEXT,), {}),
     'deepelevator': ('use_uoss_deep_dungeon_elevator_v11331', (COMMAND_TEXT,), {}),
@@ -511,6 +513,11 @@ if _sb111_commands_enabled():
     COMMAND_REGISTRY['swieta'] = ('command_swieta_v111', (COMMAND_TEXT,), {})
     COMMAND_REGISTRY['kalendarz'] = ('command_swieta_v111', (COMMAND_TEXT,), {})
     COMMAND_REGISTRY['proby'] = ('command_proby_v111', (COMMAND_TEXT,), {})
+
+for _alias, _target in (('czas', 'time'), ('zablokowane', 'lockouts')):
+    COMMAND_CATALOG.add_alias(_alias, _target, source='player/session_mixins/command_registry.py')
+for _safe in (DOWNED_SAFE_COMMANDS, REST_SAFE_COMMANDS, GUIDE_SAFE_COMMANDS):
+    _safe.update(('time', 'lockouts'))
 
 for _canonical, (_handler, _positional, _keywords) in COMMAND_REGISTRY.items():
     COMMAND_CATALOG.register_handler(

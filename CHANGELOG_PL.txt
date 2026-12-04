@@ -1,3 +1,9 @@
+v117.00.6 — CZAS I BLOKADY
+
+- time / czas: aktualna data i godzina serwera oraz UTC.
+- lockouts / zablokowane: aktywne osobiste blokady czasowe superbossów i questów powtarzalnych, od najkrótszego czasu, z datą odnowienia.
+- lockouts bossy / lockouts questy / questy zablokowane: filtrowanie. Zachowane indywidualne cooldowny i kalendarze UTC; bez zmian bazy, nagród i warunków wejścia.
+
 v117.00.5 — CHATA ZIELARKI I WYDAJNOŚĆ
 
 - Zawiera całą poprawkę 117.00.4, bez konieczności instalowania wersji pośredniej.
