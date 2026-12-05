@@ -141,12 +141,9 @@ def run():
     for rid,rows in b._last_live_by_room.items():
         assert all(mob.room_id==rid and mob.alive for mob in rows)
         checks+=1
-    # Read-only command scope: not when modifying equipment.
-    loop=(Path(__file__).resolve().parents[1]/'player/session_mixins/command_loop.py').read_text(encoding='utf-8')
-    assert 'command in ("eq", "equipment")' in loop
-    assert '("auto", "automatycznie", "najlepsze", "best")' in loop
-    assert 'pop("_read_only_equipment_cache_v1262", None)' in loop
-    checks+=3
+    # Verify the real dispatcher and synchronous report, rather than a
+    # historical spelling of the removed asynchronous command-loop cache.
+    checks += check_equipment_scope_v11708()
     inv=(Path(__file__).resolve().parents[1]/'player/session_mixins/inventory_equipment.py').read_text(encoding='utf-8')
     assert 'rows = self.equipped_item_rows()' in inv
     checks+=1
@@ -154,6 +151,96 @@ def run():
           f'synthetic BFS legacy={baseline:.4f}s optimized={optimized:.4f}s '
           f'speedup={baseline/optimized:.1f}x',flush=True)
     return checks
+
+
+def check_equipment_scope_v11708():
+    import asyncio
+    import sqlite3
+    from player.session_mixins.command_loop import SessionCommandLoopMixin
+    from player.session_mixins.command_registry import SessionCommandRegistryMixin
+    from systems.atlas_eq_reads_v11707 import _EQ
+    from validation.current_sale_discovery_guide_v11691_regression import methods
+    render = methods('player/session_mixins/inventory_equipment.py',
+                     'SessionInventoryEquipmentMixin', {'equipment_v11707'}, {})
+    session = methods('player/session.py', 'Session', {'equipment'}, {}, render)
+    conn = sqlite3.connect(':memory:')
+    cache_keys = ('_read_only_equipment_cache_v1262', '_burst_reads_v11681')
+    def clean(actor):
+        assert _EQ.get() is None
+        assert not any(key in vars(actor) for key in cache_keys)
+    commands = ['eq', 'equipment info', 'eq details', 'eq auto',
+                'equipment automatycznie', 'eq najlepsze', 'equipment best',
+                'eq info 1', 'equipment szczegoly 2', 'eq szczegóły 3',
+                'eq fail', 'eq', 'stats']
+    class Actor(session, SessionCommandRegistryMixin, SessionCommandLoopMixin):
+        closed = False
+        resting = False
+        guide_choice_state = None
+        account_id = 1
+        def __init__(self):
+            self.todo = iter(commands)
+            self.output = []
+            self.scopes = []
+            self.errors = []
+            self.server = SimpleNamespace(db=SimpleNamespace(conn=conn),
+                                          report_runtime_error=self.error)
+        def error(self, exc, **kwargs):
+            clean(self)
+            self.errors.append((type(exc), str(exc)))
+            return {'error_id': 'fixture'}
+        async def read_line(self):
+            clean(self)
+            return next(self.todo, None)
+        def smelt_task_active_v1124(self): return False
+        def is_downed_v0371(self): return False
+        def guide_task_active(self): return False
+        async def try_dungeon_entry_command_v03812(self, raw): return False
+        def normalize_description_query(self, value): return value.lower().strip()
+        def equipment_lines_v11707(self, mode):
+            scope = _EQ.get()
+            assert scope is not None and scope.valid(self.server.db, self.account_id)
+            assert all(isinstance(vars(self).get(key), dict) for key in cache_keys)
+            assert all(scope is not old for old in self.scopes)
+            self.scopes.append(scope)
+            if mode == 'fail':
+                raise ValueError('render fixture')
+            return ['report:'+mode]
+        async def send(self, line):
+            clean(self)
+            await asyncio.sleep(0)
+            clean(self)
+            self.output.append(line)
+        async def auto_equip_best_v03040(self):
+            clean(self)
+            await asyncio.sleep(0)
+            clean(self)
+            self.output.append('auto')
+        async def inspect_equipped_v1225(self, arg):
+            clean(self)
+            await asyncio.sleep(0)
+            self.output.append('inspect:'+arg)
+        async def show_stats(self, arg):
+            # The separate legacy STATY scope must still work and be cleaned.
+            assert isinstance(self._read_only_equipment_cache_v1262, dict)
+            assert _EQ.get() is None
+            self.output.append('stats')
+    async def alias(actor, raw): return False, raw
+    actor = Actor()
+    try:
+        with patch('systems.player_aliases.process_alias_input', alias):
+            asyncio.run(actor.command_loop())
+        assert actor.output[:3] == ['report:', 'report:info', 'report:details']
+        assert actor.output[3:7] == ['auto']*4
+        assert actor.output[7:10] == ['inspect:1', 'inspect:2', 'inspect:3']
+        assert actor.errors == [(ValueError, 'render fixture')]
+        assert actor.output[10].startswith('Wystąpił błąd komendy [fixture]')
+        assert actor.output[11:] == ['report:', 'stats']
+        assert len(actor.scopes) == 5 and all(scope.closed for scope in actor.scopes)
+        clean(actor)
+        assert conn.total_changes == 0 and not conn.in_transaction
+    finally:
+        conn.close()
+    return 9
 
 
 if __name__=='__main__':run()

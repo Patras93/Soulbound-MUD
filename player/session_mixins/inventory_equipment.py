@@ -668,6 +668,148 @@ class SessionInventoryEquipmentMixin:
             for line in self.equipment_footer_v11705(detailed):
                 await self.send(line)
 
+    async def equipment_v11707(self, mode=""):
+            mode = self.normalize_description_query(mode)
+            if mode.startswith(('info ', 'szczegoly ', 'szczegóły ')):
+                return await self.inspect_equipped_v1225(mode.split(' ', 1)[1])
+            if mode in ("auto", "automatycznie", "najlepsze", "best"):
+                return await self.auto_equip_best_v03040()
+            from systems.atlas_eq_reads_v11707 import eq_report_v11707
+            with eq_report_v11707(self):
+                lines = self.equipment_lines_v11707(mode)
+            # No shared read snapshot during TCP or other player actions.
+            for line in lines:
+                await self.send(line)
+
+    def equipment_lines_v11707(self, mode):
+            output = []
+            detailed = mode in (
+                "info", "pelne", "pełne", "szczegoly", "szczegóły", "details"
+            )
+            rows = self.equipped_item_rows()
+
+            output.append("EQ INFO" if detailed else "EQ")
+            c = self.character
+            soul_line = (
+                f"Broń Duszy: {c.soul_weapon}. "
+                f"Soul Poziom {c.soul_level}/{SOUL_MAX_LEVEL}. "
+                f"Soul Tier {c.soul_tier}/bez limitu — {soul_tier_title_for_class(c.soul_tier, c.class_name)}. "
+                f"Moc {c.soul_power()}."
+            )
+            if detailed:
+                if c.soul_level < SOUL_MAX_LEVEL:
+                    soul_line += f" Soul XP {c.soul_xp} z {c.soul_xp_to_next()}."
+                else:
+                    soul_line += " Soul XP maksimum."
+                soul_line += f" Bonus klasowy: {c.soul_weapon_class_bonus_text()}."
+            output.append(soul_line)
+
+            if not rows:
+                output.append("Nie masz założonego dodatkowego wyposażenia.")
+
+            slot_names = {
+                "head": "Głowa", "body": "Korpus", "hands": "Dłonie",
+                "legs": "Nogi", "feet": "Stopy", "charm": "Talizman",
+                "charm1": "Talizman 1", "charm2": "Talizman 2",
+                "shield": "Tarcza",
+                "ring": "Pierścień", "ring1": "Pierścień 1",
+                "ring2": "Pierścień 2", "necklace": "Naszyjnik",
+                "earring1": "Kolczyk 1", "earring2": "Kolczyk 2",
+                "shoulders": "Naramienniki", "belt": "Pas", "cloak": "Peleryna",
+                "bracers": "Karwasze", "bracelet": "Bransoletka", "relic": "Relikt", "accessory1": "Akcesorium 1", "accessory2": "Akcesorium 2", "board": "Board",
+            }
+            for row in rows:
+                item = ITEMS.get(row["item_id"]) or ensure_crafting_quality_variant_v0332(row["item_id"])
+                upgrade_level = self.server.db.equipment_upgrade_level_v03042(
+                    self.account_id, row["item_id"]
+                ) if item else 0
+                base_name = item["name"] if item else player_item_display_name_v0335(row["item_id"])
+                name = v03042_upgraded_display_name(base_name, upgrade_level)
+                defense = (
+                    int(item.get("defense", 0) or 0)
+                    + v03042_upgrade_defense_bonus(item, upgrade_level)
+                    if item else 0
+                )
+                slot_name = slot_names.get(row["slot"], row["slot"])
+                if not detailed:
+                    socket_short = ""
+                    if item and item.get("slot") in ("ring", "necklace"):
+                        capacity = jewelry_socket_capacity(item)
+                        occupied = len(self.socketed_gem_rows_for_item(row["slot"], row["item_id"]))
+                        socket_short = f" Gniazda {occupied}/{capacity}."
+                    output.append(f"{slot_name}: {name}. Obrona +{defense}.{socket_short}")
+                    continue
+
+                extra = ""
+                if item and upgrade_level > 0:
+                    upgrade_stat = v03042_upgrade_primary_stat(
+                        item,
+                        str((self.server.db.equipment_reforge(self.account_id, row["item_id"]) or {}).get("affix") or item.get("affix") or ""),
+                    )
+                    upgrade_amount = v03042_upgrade_stat_bonus(upgrade_level)
+                    stat_label = CLASS_SET_STAT_NAMES.get(upgrade_stat, upgrade_stat)
+                    extra += (
+                        f" Ulepszenie Kowalstwa +{upgrade_level}/{V03042_EQ_UPGRADE_MAX}: "
+                        f"obrona po ulepszeniu +{defense}"
+                        + (f", {stat_label} +{upgrade_amount}." if upgrade_amount > 0 else ".")
+                    )
+                if item and item.get("rarity_name"):
+                    extra += f" Rzadkość: {item['rarity_name']}."
+                if item and item.get("affix"):
+                    affix_name = CRYPT_AFFIXES.get(item["affix"], item["affix"])
+                    extra += f" Bonus: {affix_name} +{item.get('affix_amount', 0)}."
+                if item and item.get("status_proof"):
+                    extra += " Odporności statusowe: " + ", ".join(map(str, item.get("status_proof") or ())) + "."
+                if item and item.get("element_wards"):
+                    _wards = ", ".join(f"{name} {int(round(float(value)*100))}%" for name,value in (item.get("element_wards") or {}).items())
+                    if _wards:
+                        extra += " Wardy: " + _wards + "."
+                if item and float(item.get("mp_cost_multiplier",1.0) or 1.0) != 1.0:
+                    extra += f" Mnożnik kosztu MP x{float(item.get('mp_cost_multiplier')):g}."
+                if item and item.get("reraise_once"):
+                    extra += " Re-raise: jednorazowy; przedmiot znika po aktywacji."
+                if item and item.get("source_effects"):
+                    extra += " Efekty źródłowe: " + ", ".join(map(str,item.get("source_effects") or ())) + "."
+                if item:
+                    _flat = []
+                    for _key, _label in (("attack","Attack"),("magic_attack","Magic Attack"),("magic_defense","Magic Defense"),("weapon_power","Weapon Power")):
+                        _value = int(item.get(_key, 0) or 0)
+                        if _value:
+                            _flat.append(f"{_label} +{_value}")
+                    if _flat:
+                        extra += " Power: " + ", ".join(_flat) + "."
+                if item:
+                    _multi_eq = crossover_text_v3001(item)
+                    if _multi_eq:
+                        extra += " " + _multi_eq
+                if item and item.get("stats"):
+                    fixed_stats = ", ".join(
+                        f"{CLASS_SET_STAT_NAMES.get(stat, stat)} +{amount}"
+                        for stat, amount in item.get("stats", {}).items()
+                        if int(amount or 0) != 0
+                    )
+                    if fixed_stats:
+                        extra += f" Statystyki bazowe: {fixed_stats}."
+                if item and item.get("soulbound_balance_stats"):
+                    balance_stats = ", ".join(
+                        f"{CLASS_SET_STAT_NAMES.get(stat, stat)} +{amount}"
+                        for stat, amount in item.get("soulbound_balance_stats", {}).items()
+                        if int(amount or 0) != 0
+                    )
+                    if balance_stats:
+                        extra += f" Bonus Soulbound: {balance_stats}."
+                if item and item.get("cyborg_board_scaling") == "character_level":
+                    _level = int(self.character.character_level)
+                    _mb = moogle_board_stat_bonus_v0313(_level)
+                    extra += f" Skalowanie Moogle Board: Level postaci {_level}/{CHARACTER_MAX_LEVEL}, +{_mb} do Siły, Zręczności, Kondycji, Inteligencji i Siły Woli. Level 150 daje +20; od Levelu 151 każdy kolejny Level zwiększa bonus o +2."
+                if item and item.get("slot") in ("ring", "necklace"):
+                    extra += " " + self.jewelry_socket_text(row["slot"], row["item_id"], item)
+                output.append(f"{slot_name}: {name}. Obrona +{defense}.{extra}")
+
+            for line in self.equipment_footer_v11705(detailed):
+                output.append(line)
+            return output
+
     def equipment_footer_v11705(self, detailed):
             from core.perf_diagnostics_v11320 import profile_reads_v11693
             output = []

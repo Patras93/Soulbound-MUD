@@ -7,6 +7,7 @@ Persistence is split by responsibility and assembled through normal mixins; Data
 import os
 import sqlite3
 from contextlib import contextmanager
+from systems.atlas_eq_reads_v11707 import eq_report_read_v11707
 
 from storage.db_schema import DatabaseSchemaMixin
 from storage.db_accounts import DatabaseAccountsMixin
@@ -203,6 +204,46 @@ class Database(
     DatabaseQuestMixin,
     DatabaseGuildMixin
 ):
+    @eq_report_read_v11707
+    def equipment(self, account_id):
+        return super().equipment(account_id)
+
+    @eq_report_read_v11707
+    def inventory(self, account_id):
+        return super().inventory(account_id)
+
+    @eq_report_read_v11707
+    def collection_entry_ids(self, account_id, category):
+        return super().collection_entry_ids(account_id, category)
+
+    @eq_report_read_v11707
+    def equipment_reforge(self, account_id, item_id):
+        return super().equipment_reforge(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_runes_v0925(self, account_id, item_id):
+        return super().equipment_runes_v0925(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_upgrade_level_v03042(self, account_id, item_id):
+        return super().equipment_upgrade_level_v03042(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_socket_bonus_v03114(self, account_id, item_id):
+        return super().equipment_socket_bonus_v03114(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_enchants_v03053(self, account_id):
+        return super().equipment_enchants_v03053(account_id)
+
+    @eq_report_read_v11707
+    def socketed_gems(self, account_id, slot, jewelry_item_id=None):
+        return super().socketed_gems(account_id, slot, jewelry_item_id)
+
+    @eq_report_read_v11707
+    def tech_set_mark_v0320(self, account_id, item_id):
+        return super().tech_set_mark_v0320(account_id, item_id)
+
     def __init__(self, path: str):
         self.path = path
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

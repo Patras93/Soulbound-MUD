@@ -27,6 +27,8 @@ def equipped_evolution_stage(db, account_id, slot, item_id, *, read_snapshot=Non
     if catalog.get(item_id, {}).get('type') not in ('armor', 'weapon'):
         return current_stage(db.conn, account_id, item_id)
     from systems.equipment_shadow_slots_v10600 import equipped_copy, equipped_copies_v11684
+    from systems.atlas_eq_reads_v11707 import eq_ledger_snapshot_v11707
+    read_snapshot = eq_ledger_snapshot_v11707(db, account_id, read_snapshot)
     if read_snapshot is None:
         found = equipped_copy(db.conn, account_id, slot, catalog)
     else:
