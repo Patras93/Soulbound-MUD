@@ -21,6 +21,11 @@ class SessionAchievementXpV11331Mixin:
             achievement_id = f'{metric}:{tier.lower()}'
             db = self.server.db
             account_id = self.account_id
+            # Avoid redundant transactions for already awarded tiers. Read
+            # from SQLite immediately, never from a cross-command cache.
+            exists = getattr(db, 'achievement_exists_v11709', None)
+            if callable(exists) and exists(account_id, achievement_id):
+                continue
             # One SQLite transaction: new achievement + all the actual EXP
             # axes. The original method remains in the historical Mixin for
             # source/AST compatibility. Previously unlocked tiers pay nothing.

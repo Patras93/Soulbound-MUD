@@ -249,18 +249,33 @@ class Session(
             count = stamp[3] - cache[0][3]
             if (len(records) == count and records[0][0] == cache[0][3] + 1
                     and records[-1][0] == stamp[3]
-                    and all(cid == id(ROOMS) and rid in ROOMS and rid not in previous
+                    and all(cid == id(ROOMS) and rid in ROOMS and
+                            (rid not in previous or previous[rid][0] ==
+                             (ROOMS[rid]['name'], ROOMS[rid].get('zone', '')))
                             for _, cid, rid in records)):
-                keys = list(dict.fromkeys(rid for _, _, rid in records))
+                keys = list(dict.fromkeys(rid for _, _, rid in records if rid not in previous))
                 if len(ROOMS) == len(previous) + len(keys):
                     from itertools import islice
                     tail = list(islice(reversed(ROOMS), len(keys)))
                     if set(tail) == set(keys):
+                        if not keys:
+                            Session._v11644_room_index = (stamp, cache[1], cache[2], previous, ROOMS, cache[5])
+                            return cache[2]
                         append_keys = list(reversed(tail))
         if append_keys is None:
+            # A safety refresh still verifies every room. If the names and
+            # order are unchanged, reuse the existing index rather than
+            # reallocating tens of thousands of lists and tuples on the loop.
+            source = ROOMS.items()
+            if cache and cache[4] is ROOMS and len(previous) == len(ROOMS):
+                source = list(source)
+                if all(rid == old_rid and previous[rid][0] ==
+                       (room['name'], room.get('zone', ''))
+                       for (rid, room), old_rid in zip(source, previous)):
+                    Session._v11644_room_index = (stamp, now, cache[2], previous, ROOMS, cache[5])
+                    return cache[2]
             signatures = {}
             zones, exact, aliases = {}, {}, {}
-            source = ROOMS.items()
         else:
             # This is synchronous; no other task can see an incomplete update.
             Session._v11644_room_index = None
@@ -380,7 +395,48 @@ class Session(
         # Keep the original progression formula and its historical AST intact.
         # Five effective stats use the same read-only EQ snapshot, never a
         # cached progression result between movements or experience awards.
-        return super().combat_xp_power_v023()
+        from systems.hotpaths_v11709 import stats_scope
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('combat_power'), stats_scope(self):
+            return super().combat_xp_power_v023()
+
+    async def show_exits(self, args=""):
+        # Explicit detailed exits retain the original threat information.
+        # Automatic look() uses a plain list, so NVDA does not announce a
+        # difficulty warning on each exit of every room in the same terrain.
+        if args and self.normalize_room_query(args) in ("info", "pelne", "pełne", "full", "cele", "targets"):
+            return await super().show_exits(args)
+        from data.rooms import ROOMS
+        from systems.dungeons_regions import ASTRAL_MIN_SOUL_LEVEL
+        from systems.terrain_warnings_v11709 import ordinary_exits
+        return await ordinary_exits(self, ROOMS, ASTRAL_MIN_SOUL_LEVEL)
+
+    def score_vitals_v11693(self):
+        from systems.hotpaths_v11709 import stats_scope
+        with stats_scope(self):
+            return super().score_vitals_v11693()
+
+    def score_attributes_v11693(self):
+        from systems.hotpaths_v11709 import stats_scope
+        with stats_scope(self):
+            return super().score_attributes_v11693()
+
+    def recommended_exp_areas_v2910(self, level=None, *, soul_level=None):
+        from systems.hotpaths_v11709 import entry_scope
+        with entry_scope(self):
+            return super().recommended_exp_areas_v2910(level, soul_level=soul_level)
+
+    def exp_area_level_up_hint_v2910(self, old_level, new_level):
+        from systems.hotpaths_v11709 import entry_scope
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('reward_level_hint'), entry_scope(self):
+            return super().exp_area_level_up_hint_v2910(old_level, new_level)
+
+    def exp_area_soul_level_up_hint_v2910(self, old_soul_level, new_soul_level):
+        from systems.hotpaths_v11709 import entry_scope
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('reward_soul_hint'), entry_scope(self):
+            return super().exp_area_soul_level_up_hint_v2910(old_soul_level, new_soul_level)
 
     async def show_exp_areas(self, query=''):
         # A single read-only rendering must not recompute class mastery,
@@ -399,8 +455,10 @@ class Session(
     def exp_area_target_power(self, area, room_id=None):
         # One list can request an area's entry threat several times. Cache
         # only for the owning command and the current catalogue/calendar.
+        from systems.hotpaths_v11709 import entry_cache
+        local_cache = entry_cache(self)
         scope = self.__dict__.get('_v11705_exp_targets')
-        if scope is None or room_id:
+        if (scope is None and local_cache is None) or room_id:
             return super().exp_area_target_power(area, room_id=room_id)
         import asyncio
         from data import catalog_mutations as cm
@@ -408,14 +466,14 @@ class Session(
         from core.mines_threat import EXP_AREA_TARGET_POWER
         from systems.content_registry import MOB_SPAWNS
         from systems.seasons_v117 import active_month
-        if asyncio.current_task() is not scope[0]:
+        if local_cache is None and asyncio.current_task() is not scope[0]:
             return super().exp_area_target_power(area, room_id=room_id)
         stamp = (id(ROOMS), len(ROOMS), cm.ROOM_NAMES_GENERATION_V11691,
                  id(MOB_SPAWNS), len(MOB_SPAWNS), active_month(),
                  cm.CATALOG_MUTATION_COUNTS.total())
         key = (str(area.get('id')), str(area.get('guide')), area.get('soul_min'),
                EXP_AREA_TARGET_POWER.get(area.get('id')), stamp)
-        cache = scope[1]
+        cache = local_cache if local_cache is not None else scope[1]
         if key not in cache:
             cache[key] = super().exp_area_target_power(area, room_id=room_id)
         return cache[key]
