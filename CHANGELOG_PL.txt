@@ -1,3 +1,11 @@
+v117.00.9 — WYDAJNOŚĆ I OSTRZEŻENIA TERENOWE
+
+- Ostrzeżenie o trudności lub skoku zagrożenia pojawia się przy wejściu do nowej strefy podczas ręcznego ruchu i prowadzenia. W tej samej strefie nie powtarza się przy kolejnych pokojach. Po wyjściu i ponownym wejściu ostrzeżenie może pojawić się ponownie. Zwykła lista wyjść nie powtarza rekomendowanego poziomu, natomiast exits info nadal pokazuje szczegóły. Rzeczywiste blokady przejść, w tym bossowie i wymagania Duszy, nie zostały usunięte. Jeśli spełniony jest warunek ostrzeżenia poziomowego i dużego skoku zagrożenia, wyświetlany jest jeden komunikat.
+- GUIDE / EXPAREAS: indeks nazw pokojów zachowuje istniejące listy, gdy kontrolowane zmiany nie zmieniają nazw ani stref. Godzinna kontrola pełna pozostaje; ponowne indeksowanie następuje po rzeczywistej zmianie lub utracie zgodności. Obliczenia progu expowiska są współdzielone wyłącznie w ramach jednego synchronicznego wyliczenia rekomendacji i porównania przed/po awansie.
+- SCORE / EQ / siła bojowa: krótkie prywatne zakresy odczytu, dodatkowe powtarzane odczyty ilości, hartowania i zaklęć EQ; bez cache pomiędzy komendami, kontami ani podczas wysyłania TCP. Istniejący poziom świata jest odczytywany bez zbędnego INSERT/COMMIT; brak wpisu nadal inicjalizuje go tak jak wcześniej.
+- Nagrody: już odblokowane osiągnięcia nie rozpoczynają kolejnej transakcji przy ponownej kontroli. Nowe osiągnięcia zachowują dotychczasowe transakcje, wypłaty i obsługę błędów. Dodano oddzielne pomiary etapów nagród i progów terenów, bez rejestrowania danych graczy. Bez zmian formuł EXP, wartości nagród, zasad blokad i tempa kroku.
+- Regresja v117.00.9: 38/38 PASS (w tym rzeczywisty ruch, powrót do strefy, brak powtórzeń, blokady wyjść, indeks, izolacja odczytów, pomiary i poziom świata). Chronione metody AST 298/298, ruch drużynowy 16/16 i 23/23, regresja v116.55 503 PASS. Wcześniejsze testy w trakcie tej aktualizacji: atlas/EQ 28/28, hot paths 12/12, room/score 33/33, osiągnięcia 63/63. Dodatkowy test transakcji nagród nie zakończył się w lokalnym limicie czasu. Pełny PREDEPLOY 60/60 PLUS obowiązkowy; wydajność produkcyjna wymaga pomiaru na serwerze.
+
 v117.00.8 — POPRAWKA KONTROLI PREDEPLOY
 
 - Zachowano wszystkie optymalizacje atlasu i EQ z 117.00.7, bez zmian kodu gry.

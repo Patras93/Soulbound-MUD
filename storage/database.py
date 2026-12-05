@@ -244,6 +244,31 @@ class Database(
     def tech_set_mark_v0320(self, account_id, item_id):
         return super().tech_set_mark_v0320(account_id, item_id)
 
+    @eq_report_read_v11707
+    def item_qty(self, account_id, item_id):
+        return super().item_qty(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_hardening_v11342(self, account_id, item_id):
+        return super().equipment_hardening_v11342(account_id, item_id)
+
+    @eq_report_read_v11707
+    def equipment_enchant_v03053(self, account_id, slot):
+        return super().equipment_enchant_v03053(account_id, slot)
+
+    @eq_report_read_v11707
+    def world_tier_v021(self, account_id):
+        # A normal stat/reward read must not execute INSERT OR IGNORE and
+        # COMMIT each time. Only an absent row uses the original initializer.
+        from world.runtime_progression import V021_WORLD_TIER_MAX
+        row = self.conn.execute("SELECT tier FROM world_tier_settings_v021 WHERE account_id=?", (account_id,)).fetchone()
+        if row is not None:
+            return max(1, min(V021_WORLD_TIER_MAX, int(row['tier'])))
+        return super().world_tier_v021(account_id)
+
+    def achievement_exists_v11709(self, account_id, achievement_id):
+        return self.conn.execute("SELECT 1 FROM achievements WHERE account_id=? AND achievement_id=?", (account_id, achievement_id)).fetchone() is not None
+
     def __init__(self, path: str):
         self.path = path
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

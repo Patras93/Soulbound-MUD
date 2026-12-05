@@ -553,6 +553,10 @@ class SessionMovementMixin:
 
             self.moving = True
             try:
+                from systems.terrain_warnings_v11709 import entry_warning
+                warning = entry_warning(self, ROOMS, old, target)
+                if warning:
+                    await self.send(warning)
                 if entry_label_v03812:
                     await self.send(f"Wchodzisz do: {entry_label_v03812}.")
                     await self.server.broadcast_room(
@@ -794,16 +798,6 @@ class SessionMovementMixin:
                 await self.send(profession_error)
                 return
 
-            # v0.30.12: trudność zwykłych terenów jest odnoszona do Levelu postaci,
-            # nie do Biegłości klasy. Próg pozostaje rekomendacją, nie twardą blokadą.
-            target_level = int(ROOMS.get(target, {}).get("recommended_mastery", 0) or 0)
-            character_level = max(1, int(getattr(self.character, "character_level", 1) or 1))
-            if target_level and character_level < target_level:
-                await self.send(
-                    f"Ostrzeżenie: to bardzo trudny teren. Zalecany Level postaci {target_level}; "
-                    f"masz Level {character_level}. Wchodzisz na własne ryzyko."
-                )
-
             if self.mine_descent_blocked_for_player(
                 self.character.room_id, direction
             ):
@@ -909,32 +903,6 @@ class SessionMovementMixin:
                     "Najpierw pokonaj bossa."
                 )
                 return
-            # v0.8.66: dostępne ostrzeżenie przed ostrym skokiem trudności.
-            # Nie blokuje wejścia; jedynie informuje gracza przed wykonaniem kroku.
-            current_profile = v0866_room_threat_profile(
-                self.character.room_id, fallback=1
-            )
-            target_profile = v0866_room_threat_profile(target, fallback=1)
-            current_danger = max(
-                int(current_profile.get("target") or 1),
-                int(current_profile.get("boss_max") or 0),
-            )
-            target_danger = max(
-                int(target_profile.get("target") or 1),
-                int(target_profile.get("boss_max") or 0),
-            )
-            player_power = self.character_progression_power()
-            if (
-                target_danger - current_danger >= 25
-                and target_danger - player_power >= 20
-            ):
-                await self.send(
-                    f"UWAGA: przed tobą gwałtowny wzrost zagrożenia. "
-                    f"Docelowy poziom około {target_danger}/{CHARACTER_MAX_LEVEL}, "
-                    f"twoja siła około {player_power}/{CHARACTER_MAX_LEVEL}. "
-                    f"Ocena: {v0866_threat_label(target_danger, player_power)}."
-                )
-
             await self.walk_room_transition(
                 direction, target, guided=False, show_room=True
             )

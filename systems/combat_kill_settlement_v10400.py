@@ -74,6 +74,10 @@ def settle_combat_currency_stats_v10400(db, character, account_id, *,
     return results
 
 
+from systems.hotpaths_v11709 import measured_sync
+
+
+@measured_sync('reward_progression')
 def settle_combat_full_progression_v10400(
         db, character, account_id, *, silver=0, gold=0, mithril=0,
         stat_xp=0, character_xp=0, soul_xp=0, class_xp=0,

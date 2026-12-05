@@ -73,6 +73,10 @@ def settle_kill_quest_progress_v10400(db, account_id, template_id, aliases=()):
     return changes, multi
 
 
+from systems.hotpaths_v11709 import measured_sync
+
+
+@measured_sync('reward_quests')
 def settle_all_kill_quests_v10400(db, account_id, template_id, *, aliases=(),
                                    active_classes=(), mob_level=1,
                                    elite=False, boss=False,
