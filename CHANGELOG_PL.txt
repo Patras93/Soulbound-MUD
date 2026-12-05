@@ -1,3 +1,16 @@
+v117.00.8 — POPRAWKA KONTROLI PREDEPLOY
+
+- Zachowano wszystkie optymalizacje atlasu i EQ z 117.00.7, bez zmian kodu gry.
+- Regresja v116.55 sprawdza rzeczywiste polecenia przez pętlę komend i rejestr: eq/equipment, odczyt, wszystkie cztery aliasy auto, inspekcję, wyjątek i ponowne polecenie oraz zakres STATY. Weryfikuje brak cache przy mutacjach, wysyłaniu TCP i między poleceniami. Zastępuje przestarzałe asercje tekstowe; nie wyłączono żadnej bramki.
+- Regresja v116.55: 503 PASS. Atlas/EQ: 28/28 PASS. Pełny Windows PREDEPLOY 60/60 PLUS nadal obowiązkowy.
+
+v117.00.7 — WYDAJNOŚĆ ATLASU I EKWIPUNKU
+
+- Globalny Atlas Odkryć: wspólny indeks dokładnych pokojów, prefiksów i kolekcji. Dla każdej postaci aktualizowane są dopasowania nowych odkryć; usunięcia, zmiana postaci/bazy i odświeżenie katalogu unieważniają poprzedni stan. Historia SQLite pozostaje źródłem prawdy. Zachowano reguły odkryć, kolejność i nagrody.
+- EQ/eq info: wszystkie wiersze raportu obliczane są w jednym synchronicznym, prywatnym zakresie odczytu. Powtarzane odczyty przedmiotów, ulepszeń, run, klejnotów i kolekcji współdzielą wyniki. Fizyczne kopie EQ nadal przechodzą pełną kontrolę spójności; jej wynik współdzielony jest tylko w tym odczycie. Żaden cache raportu nie pozostaje na czas wysyłania TCP ani pomiędzy komendami. EQ auto i inspekcja konkretnego przedmiotu zachowują własne ścieżki.
+- Nowa obowiązkowa regresja 28/28 PASS: zgodność atlasu z historycznym algorytmem, zmiany kolekcji i postaci, zgodność komunikatów EQ, rozdzielenie kont, ponowny odczyt po zmianie sprzętu oraz odrzucanie niespójnego rejestru. W teście 20 stanów atlasu 50,4 -> 6,4 ms; 95 -> 8 SELECT w kontrolowanym teście EQ. To wyniki lokalnego testu, nie pomiar produkcji.
+- Kontrola AST 298/298, poprzednie testy EQ/AoE 19/19, hot paths 12/12, room/score 33/33, lockouts 24/24 oraz aktualny pełny test startu serwera PASS. Pełny PREDEPLOY 60/60 PLUS obowiązkowy przed wdrożeniem; rzeczywiste czasy odpowiedzi Windows do sprawdzenia na serwerze.
+
 v117.00.6 — CZAS I BLOKADY
 
 - time / czas: aktualna data i godzina serwera oraz UTC.

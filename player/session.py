@@ -369,8 +369,11 @@ class Session(
 
     def global_discovery_atlas_state_v1120(self):
         from core.perf_diagnostics_v11320 import performance_phase
+        from systems.atlas_eq_reads_v11707 import atlas_state_v11707
+        from player.session_mixins.exploration_progress import GLOBAL_DISCOVERY_ATLAS_CATEGORIES_V1120
         with performance_phase('atlas_state'):
-            return super().global_discovery_atlas_state_v1120()
+            return atlas_state_v11707(self, self.global_discovery_atlas_catalog_v1120(),
+                                      GLOBAL_DISCOVERY_ATLAS_CATEGORIES_V1120)
 
     @equipment_read_snapshot
     def combat_xp_power_v023(self):
@@ -418,7 +421,7 @@ class Session(
         return cache[key]
 
     async def equipment(self, mode=''):
-        return await self.equipment_v11705(mode)
+        return await self.equipment_v11707(mode)
 
     def character_progression_power(self):
         snapshot = self.__dict__.get('_v11644_expareas_power')
