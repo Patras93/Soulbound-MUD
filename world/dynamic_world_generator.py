@@ -78,25 +78,49 @@ def _eligible_rooms(rooms: dict, mob_spawns, mob_templates: dict):
 def active_events(rooms: dict, mob_spawns, mob_templates: dict, world_seed: str, now=None):
     now = time.time() if now is None else float(now)
     slot = event_slot(now)
-    eligible = _eligible_rooms(rooms, mob_spawns, mob_templates)
+    # Same ordered eligible rooms and first valid spawn stage as the legacy
+    # _eligible_rooms; do not allocate a dictionary per room or five complete
+    # filtered copies at each hourly rotation. No layout is cached here.
+    eligible = {}
+    for room_id, template_id in mob_spawns:
+        rid, tid = str(room_id), str(template_id)
+        room, template = rooms.get(rid), mob_templates.get(tid)
+        if not isinstance(room, dict) or not isinstance(template, dict):
+            continue
+        stage = max(1, min(800, int(room.get('generator_level', room.get('recommended_mastery', 1)) or 1)))
+        meta = eligible.get(rid)
+        if meta is None:
+            eligible[rid] = (stage, [tid])
+        else:
+            meta[1].append(tid)
     if not eligible:
         return tuple()
+    room_ids = tuple(eligible)
     result = []
     used = set()
     for index in range(EVENT_COUNT):
         kind, title, rank, count = EVENT_KINDS[(slot + index) % len(EVENT_KINDS)]
         rng = random.Random(_hash_int(world_seed, "v029-event", slot, index, kind))
-        choices = [row for row in eligible if row[0] not in used] or eligible
-        room_id, meta = choices[rng.randrange(len(choices))]
-        used.add(room_id)
-        bases = tuple(meta["templates"])
+        # Select the identical ordinal from the unselected rooms, skipping
+        # at most EVENT_COUNT previous positions; if exhausted, allow repeats.
+        remaining = len(room_ids) - len(used)
+        position = rng.randrange(remaining or len(room_ids))
+        if remaining:
+            for prior in sorted(used):
+                if prior > position:
+                    break
+                position += 1
+        used.add(position)
+        room_id = room_ids[position]
+        stage, templates = eligible[room_id]
+        bases = tuple(templates)
         result.append({
             "type": kind,
             "title": title,
             "rank": rank,
             "count": count,
             "room_id": room_id,
-            "stage": int(meta["stage"]),
+            "stage": int(stage),
             "base_templates": bases,
             "slot": slot,
             "token": f"{slot}:{kind}:{room_id}",

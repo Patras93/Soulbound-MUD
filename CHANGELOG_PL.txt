@@ -1,3 +1,10 @@
+v117.00.11 — ATLAS, PRZYGOTOWANIE POKOJÓW I POMIAR GC
+
+- Atlas Odkryć: jeden współdzielony indeks geometrii jest przygotowywany przed przyjmowaniem graczy. Zamiast osobnych zbiorów dla każdego pokoju indeks używa współdzielonych niemutowalnych krotek dopasowań. Równoważne odświeżenie katalogu nie odtwarza indeksu ani historii dopasowań sesji; zmiana katalogu nadal unieważnia stary indeks. Historia SQLite i wpisy kolekcji są czytane na żywo; zwracane wiersze raportu nadal są osobne.
+- Przygotowanie pokojów: godzinne układy wydarzeń v029 tworzą mniej tymczasowych kontenerów i wybierają identyczny indeks spośród niewylosowanych pokojów bez tworzenia pięciu pełnych list. Zachowano porządek wejściowy, ziarno, dobór pokojów, powtórzenia przy wyczerpaniu listy, poziomy, szablony mobów oraz terminy wydarzeń. Lazy Spawn i zasady sezonów pozostają bez zmian.
+- Diagnostyka: osobne czasy atlas_index_verify/build, atlas_history, atlas_render, room_event_layout, room_season_sync, room_lazy_wake, room_population; GC_ms oznacza łączny rzeczywisty czas kolekcji każdej generacji od ostatniego pomiaru watchdog. Nie wyłączono GC, nie zmieniono progów i nie wymuszono kolekcji w produkcji. Brak danych graczy w pomiarach. GC może odpowiadać za część opóźnień, ale wymaga to weryfikacji na serwerze.
+- Nowa obowiązkowa regresja 105/105 PASS. Kontrolowany katalog 40 000 pokojów: kontenery wartości indeksu 8 640 000 -> 96 056 B (bez słownika i innych struktur); układ wydarzeń dla 25 000 pokojów 52,1 -> 13,1 ms. Wyniki dotyczą lokalnych testów, nie całego RAM ani opóźnień produkcyjnych. Zachowano dotychczasowe mechaniki, nagrody, blokady przejść i bazę graczy. Pełny Windows PREDEPLOY 60/60 PLUS obowiązkowy.
+
 v117.00.10 — SZYBSZE WYSZUKIWANIE LOKACJI
 
 - GUIDE i EXPAREAS: przy przepełnieniu lub utracie dziennika zmian indeks weryfikuje istniejące pokoje w jednym przebiegu, bez kopiowania całej listy. Gdy kolejność starych wpisów się nie zmieniła, dopisuje nowe pokoje i poprawia tylko zmienione nazwy oraz strefy; nie odtwarza wszystkich list aliasów. Pełna przebudowa pozostaje przy usunięciu, zmianie kolejności, podmianie katalogu lub masowych zmianach nazw.

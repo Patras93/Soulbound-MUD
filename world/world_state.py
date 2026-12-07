@@ -93,9 +93,11 @@ def v0290_active_world_events(now=None):
     signature = (slot, id(ROOMS), id(MOB_SPAWNS), id(MOB_TEMPLATES), str(V0250_WORLD_SEED))
     cached = _V0290_EVENT_SNAPSHOT_V11650
     if cached is None or cached[0] != signature:
-        events = dynamic_world_v029.active_events(
-            ROOMS, MOB_SPAWNS, MOB_TEMPLATES, str(V0250_WORLD_SEED), now=now
-        )
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('room_event_layout'):
+            events = dynamic_world_v029.active_events(
+                ROOMS, MOB_SPAWNS, MOB_TEMPLATES, str(V0250_WORLD_SEED), now=now
+            )
         _V0290_EVENT_SNAPSHOT_V11650 = (signature, events)
     else:
         events = cached[1]
