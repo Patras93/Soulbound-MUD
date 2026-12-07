@@ -1,3 +1,12 @@
+v117.00.10 — SZYBSZE WYSZUKIWANIE LOKACJI
+
+- GUIDE i EXPAREAS: przy przepełnieniu lub utracie dziennika zmian indeks weryfikuje istniejące pokoje w jednym przebiegu, bez kopiowania całej listy. Gdy kolejność starych wpisów się nie zmieniła, dopisuje nowe pokoje i poprawia tylko zmienione nazwy oraz strefy; nie odtwarza wszystkich list aliasów. Pełna przebudowa pozostaje przy usunięciu, zmianie kolejności, podmianie katalogu lub masowych zmianach nazw.
+- Skróty docelowe są nadal sprawdzane na żywo. Sama zmiana liczby skrótów nie przebudowuje indeksu. Dziennik dopisania sprawdzany od końca, z kontrolą ciągłości. Usunięcie pokoju i ponowne dodanie wykrywa osobna generacja kolejności. Godzinna kontrola pełna pozostaje także dla nieśledzonych zmian.
+- Wyniki dokładnych i częściowych wyszukiwań współdzielą ograniczony cache (256 zapytań, maks. 1024 pokoje na wynik). Zwracane listy są niezależne, a rzeczywista zmiana indeksu unieważnia cache. Zachowano reguły aliasów, sortowania stref, bezpieczne wejścia do lochów i sezonowe filtrowanie. Brak zmian w blokadach przejścia, poziomach trudności, nagrodach i bazie graczy.
+- Diagnostyka: oddzielne czasy guide_index_refresh, guide_index_verify, guide_index_append, guide_index_repair, guide_index_rebuild i guide_query_partial. Bez nazw i danych graczy.
+- Nowa obowiązkowa regresja 31/31 PASS. W porównaniu kodu 117.00.9 i 117.00.10 na syntetycznym katalogu 40 284 pokojów po dopisaniu 100 pokojów i utracie części dziennika: 471,5 -> 13,7 ms. To kontrolowany scenariusz, nie gwarancja przyspieszenia wszystkich komend ani pomiar produkcji.
+- Lokalnie: regresje room/score 33/33, ostrzeżenia 38/38, sale/discovery/guide 50/50, performance 28/28, chronione AST 298/298 i test aktualnego runtime PASS. Pełny Windows PREDEPLOY 60/60 PLUS obowiązkowy. Rzeczywiste opóźnienia do sprawdzenia na serwerze.
+
 v117.00.9 — WYDAJNOŚĆ I OSTRZEŻENIA TERENOWE
 
 - Ostrzeżenie o trudności lub skoku zagrożenia pojawia się przy wejściu do nowej strefy podczas ręcznego ruchu i prowadzenia. W tej samej strefie nie powtarza się przy kolejnych pokojach. Po wyjściu i ponownym wejściu ostrzeżenie może pojawić się ponownie. Zwykła lista wyjść nie powtarza rekomendowanego poziomu, natomiast exits info nadal pokazuje szczegóły. Rzeczywiste blokady przejść, w tym bossowie i wymagania Duszy, nie zostały usunięte. Jeśli spełniony jest warunek ostrzeżenia poziomowego i dużego skoku zagrożenia, wyświetlany jest jeden komunikat.
