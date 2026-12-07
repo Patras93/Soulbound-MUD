@@ -231,83 +231,22 @@ class Session(
         from core.classes_skills import ROOMS
         from core.mines_threat import GUIDE_DESTINATION_ALIASES
         from data import catalog_mutations
+        from systems.room_search_index_v11710 import refresh_room_index
+        from core.perf_diagnostics_v11320 import performance_phase
         stamp = (id(ROOMS), len(ROOMS), len(GUIDE_DESTINATION_ALIASES),
-                 catalog_mutations.ROOM_NAMES_GENERATION_V11691)
+                 catalog_mutations.ROOM_NAMES_GENERATION_V11691,
+                 catalog_mutations.ROOM_ORDER_GENERATION_V11710)
         cache = Session._v11644_room_index
         now = time.monotonic()
         if cache and cache[0] == stamp and now - cache[1] < 3600.0:
             return cache[2]
-        # Only provable controlled additions can extend the existing index.
-        # Other changes retain the old complete comparison, including the
-        # hourly safety refresh and untracked length changes.
-        previous = cache[3] if cache and cache[0][0] == stamp[0] and len(cache) > 3 else {}
-        append_keys = None
-        if (cache and len(cache) > 4 and cache[4] is ROOMS
-                and now - cache[1] < 3600.0 and stamp[3] > cache[0][3]):
-            records = [row for row in catalog_mutations.ROOM_NAME_MUTATIONS_V11693
-                       if row[0] > cache[0][3]]
-            count = stamp[3] - cache[0][3]
-            if (len(records) == count and records[0][0] == cache[0][3] + 1
-                    and records[-1][0] == stamp[3]
-                    and all(cid == id(ROOMS) and rid in ROOMS and
-                            (rid not in previous or previous[rid][0] ==
-                             (ROOMS[rid]['name'], ROOMS[rid].get('zone', '')))
-                            for _, cid, rid in records)):
-                keys = list(dict.fromkeys(rid for _, _, rid in records if rid not in previous))
-                if len(ROOMS) == len(previous) + len(keys):
-                    from itertools import islice
-                    tail = list(islice(reversed(ROOMS), len(keys)))
-                    if set(tail) == set(keys):
-                        if not keys:
-                            Session._v11644_room_index = (stamp, cache[1], cache[2], previous, ROOMS, cache[5])
-                            return cache[2]
-                        append_keys = list(reversed(tail))
-        if append_keys is None:
-            # A safety refresh still verifies every room. If the names and
-            # order are unchanged, reuse the existing index rather than
-            # reallocating tens of thousands of lists and tuples on the loop.
-            source = ROOMS.items()
-            if cache and cache[4] is ROOMS and len(previous) == len(ROOMS):
-                source = list(source)
-                if all(rid == old_rid and previous[rid][0] ==
-                       (room['name'], room.get('zone', ''))
-                       for (rid, room), old_rid in zip(source, previous)):
-                    Session._v11644_room_index = (stamp, now, cache[2], previous, ROOMS, cache[5])
-                    return cache[2]
-            signatures = {}
-            zones, exact, aliases = {}, {}, {}
-        else:
-            # This is synchronous; no other task can see an incomplete update.
-            Session._v11644_room_index = None
-            signatures = previous
-            zones, exact, aliases = cache[2]
-            source = ((rid, ROOMS[rid]) for rid in append_keys)
-        changed_zones = set()
-        for rid, room in source:
-            signature = (room['name'], room.get('zone', ''))
-            old = previous.get(rid)
-            if old is not None and old[0] == signature:
-                z, names, sort_name = old[1:]
-                signatures[rid] = old
-            else:
-                z = self.normalize_room_query(room.get('zone') or '')
-                names = tuple(a for a in self.room_search_aliases(rid, room) if a)
-                sort_name = self.normalize_room_query(room['name'])
-                signatures[rid] = (signature, z, names, sort_name)
-            if z:
-                zones.setdefault(z, []).append(rid)
-                changed_zones.add(z)
-            aliases[rid] = names
-            for alias in names:
-                exact.setdefault(alias, []).append(rid)
-        for zone in changed_zones:
-            zones[zone].sort(key=lambda rid: signatures[rid][3])
-        data = (zones, exact, aliases)
-        # Keep the original rebuild time across incremental updates, so the
-        # periodic full safety refresh cannot be postponed indefinitely.
-        built_at = now if append_keys is None else cache[1]
-        Session._v11644_room_index = (stamp, built_at, data, signatures, ROOMS, {})
-        return data
+        # Never publish a half-updated index if an unexpected failure occurs.
+        Session._v11644_room_index = None
+        with performance_phase('guide_index_refresh'):
+            updated = refresh_room_index(self, ROOMS, stamp, now, cache,
+                                         catalog_mutations.ROOM_NAME_MUTATIONS_V11693)
+        Session._v11644_room_index = updated
+        return updated[2]
 
     def find_guide_npc(self, query):
         from data.npcs import NPCS
@@ -345,19 +284,29 @@ class Session(
         if q in ('wieza','tower','jaskinia','cave') or re.fullmatch(
                 r'(?:krypta|crypt|pietro|pietro krypty|krypta pietro|crypt floor|wieza|wieza astralna|astral|astralna wieza|poziom wiezy|astral floor|kopalnia|mine|poziom kopalni|kopalnia poziom|mine floor)\s*\d+|(?:deep dungeon|uoss deep dungeon|deep)\s+(?:(?:floor|pietro)\s+)?\d+', q):
             return super().find_room_matches(query)
-        if q in exact:
-            return sorted(set(exact[q]), key=lambda rid: ROOMS[rid]['name'].lower())
         memo = self._v11644_room_index[5]
+        if q in exact:
+            key = ('exact', q)
+            if key not in memo:
+                result = sorted(set(exact[q]), key=lambda rid: ROOMS[rid]['name'].lower())
+                if len(result) > 1024:
+                    return result
+                if len(memo) >= 256:
+                    memo.pop(next(iter(memo)))
+                memo[key] = tuple(result)
+            return list(memo[key])
         if q in memo:
             return list(memo[q])
         # Search distinct normalized aliases once, not every room's aliases.
         # Preserve the old room insertion order before the historical sort.
-        matched = set()
-        for name, ids in exact.items():
-            if q in name:
-                matched.update(ids)
-        partial = [rid for rid in aliases if rid in matched] if matched else []
-        result = sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase("guide_query_partial"):
+            matched = set()
+            for name, ids in exact.items():
+                if q in name:
+                    matched.update(ids)
+            partial = [rid for rid in aliases if rid in matched] if matched else []
+            result = sorted(set(partial), key=lambda rid: ROOMS[rid]['name'].lower())
         if len(result) <= 1024:
             if len(memo) >= 256:
                 memo.pop(next(iter(memo)))

@@ -181,6 +181,8 @@ def run():
     assert atlas_eq_test() == 28
     from validation.current_hotpaths_warnings_v11709_regression import run as hot_warnings_test
     assert hot_warnings_test() == 38
+    from validation.current_room_index_v11710_regression import run as room_index_test
+    assert room_index_test() == 31
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)
