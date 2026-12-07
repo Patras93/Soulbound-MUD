@@ -693,22 +693,26 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         previous_gc = tuple(row['collections'] for row in gc.get_stats())
         expected = loop.time() + interval
         last_report = -1e12
-        while True:
-            await asyncio.sleep(interval)
-            now = loop.time()
-            lag = max(0.0, now - expected)
-            expected = now + interval
-            cpu = process_time()
-            collections = tuple(row['collections'] for row in gc.get_stats())
-            cpu_delta = max(0.0, cpu - previous_cpu)
-            gc_delta = tuple(max(0, new - old) for new, old in zip(collections, previous_gc))
-            previous_cpu, previous_gc = cpu, collections
-            if lag >= 0.25 and now - last_report >= 10.0:
-                print(f'[PERF LOOP LAG] blokada petli={lag:.3f}s (bez danych graczy)', flush=True)
-                state = 'active' if self._players_in_world_v11645() else 'idle'
-                print(f'[PERF LOOP CONTEXT v11693] world={state}; wall={interval+lag:.3f}s; '
-                      f'CPU_procesu={cpu_delta:.3f}s; GC={gc_delta} (bez danych graczy)', flush=True)
-                last_report = now
+        from systems.gc_latency_v11711 import gc_latency_probe
+        with gc_latency_probe() as probe:
+            while True:
+                await asyncio.sleep(interval)
+                now = loop.time()
+                lag = max(0.0, now - expected)
+                expected = now + interval
+                cpu = process_time()
+                collections = tuple(row['collections'] for row in gc.get_stats())
+                cpu_delta = max(0.0, cpu - previous_cpu)
+                gc_delta = tuple(max(0, new - old) for new, old in zip(collections, previous_gc))
+                gc_seconds = probe.take()
+                previous_cpu, previous_gc = cpu, collections
+                if lag >= 0.25 and now - last_report >= 10.0:
+                    print(f'[PERF LOOP LAG] blokada petli={lag:.3f}s (bez danych graczy)', flush=True)
+                    state = 'active' if self._players_in_world_v11645() else 'idle'
+                    print(f'[PERF LOOP CONTEXT v11693] world={state}; wall={interval+lag:.3f}s; '
+                          f'CPU_procesu={cpu_delta:.3f}s; GC={gc_delta}; '
+                          f'GC_ms={tuple(round(t*1000, 1) for t in gc_seconds)} (bez danych graczy)', flush=True)
+                    last_report = now
 
     async def run(self):
         from core.bootstrap_economy_professions import DB_PATH, HOST, MAX_CLIENTS, PORT, PORT_SOURCE, VERSION
@@ -723,7 +727,11 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # Runtime item additions update it incrementally, not during startup again.
         from systems.current_hotpaths_v11691 import prepare_sale_index
         prepare_sale_index(ITEMS)
-        Session.__new__(Session)._v11644_get_room_index()
+        index_actor = Session.__new__(Session)
+        index_actor._v11644_get_room_index()
+        # Pure geometry: no character, database or achievement operations.
+        from systems.atlas_eq_reads_v11707 import prepare_atlas_index
+        prepare_atlas_index(index_actor.global_discovery_atlas_catalog_v1120())
         boot_socket = take_boot_socket()
         if boot_socket is not None:
             server = await asyncio.start_server(self.accept_client_v11687, sock=boot_socket)

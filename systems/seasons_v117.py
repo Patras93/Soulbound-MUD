@@ -324,13 +324,19 @@ def install_world(World,MobState):
             self._v117_home[room_id].append(key)
         self._last_refresh_at=0.0
     def prepare(self,room_id):
-        sync(self)
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('room_season_sync'):
+            sync(self)
         if not available(room_id,getattr(self,'_v117_month',None)):return False
         lazy=getattr(self,"lazy_rooms_v11702",None)
         active=lazy is None or lazy.is_occupied(room_id)
-        if lazy is not None and active:lazy.wake(room_id)
+        if lazy is not None and active:
+            with performance_phase('room_lazy_wake'):
+                lazy.wake(room_id)
         result=previous_prepare(self,room_id)
-        if result and active:populate(self,room_id)
+        if result and active:
+            with performance_phase('room_population'):
+                populate(self,room_id)
         return result
     def room_mobs(self,room_id):
         sync(self)
