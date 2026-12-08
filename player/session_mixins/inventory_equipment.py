@@ -669,17 +669,21 @@ class SessionInventoryEquipmentMixin:
                 await self.send(line)
 
     async def equipment_v11707(self, mode=""):
+            from core.perf_diagnostics_v11320 import performance_phase
             mode = self.normalize_description_query(mode)
             if mode.startswith(('info ', 'szczegoly ', 'szczegóły ')):
-                return await self.inspect_equipped_v1225(mode.split(' ', 1)[1])
+                with performance_phase('eq_inspect'):
+                    return await self.inspect_equipped_v1225(mode.split(' ', 1)[1])
             if mode in ("auto", "automatycznie", "najlepsze", "best"):
-                return await self.auto_equip_best_v03040()
+                with performance_phase('eq_auto'):
+                    return await self.auto_equip_best_v03040()
             from systems.atlas_eq_reads_v11707 import eq_report_v11707
-            with eq_report_v11707(self):
+            with performance_phase('eq_render'), eq_report_v11707(self):
                 lines = self.equipment_lines_v11707(mode)
             # No shared read snapshot during TCP or other player actions.
-            for line in lines:
-                await self.send(line)
+            with performance_phase('eq_send'):
+                for line in lines:
+                    await self.send(line)
 
     def equipment_lines_v11707(self, mode):
             output = []

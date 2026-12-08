@@ -135,6 +135,36 @@ class Session(
             return await self.show_lockouts_v11706("questy")
         return await super().quests(args)
 
+    async def show_active_quests(self):
+        from systems.quest_reads_v11712 import show_active_quests
+        return await show_active_quests(self)
+
+    async def show_completed_quests(self):
+        from systems.quest_reads_v11712 import show_completed_quests
+        return await show_completed_quests(self)
+
+    async def show_hourly_quests(self):
+        from systems.quest_reads_v11712 import show_hourly_quests
+        return await show_hourly_quests(self)
+
+    def quest_crafted_equivalent_ids_v0333(self, base_id):
+        from data.items import ITEMS
+        from systems.quest_reads_v11712 import crafted_equivalents
+        return crafted_equivalents(self, ITEMS, base_id)
+
+    def resource_quest_equivalent_ids(self, item_id):
+        from data.items import ITEMS
+        from systems.quest_reads_v11712 import resource_equivalents
+        return resource_equivalents(ITEMS, item_id)
+
+    def auto_equipment_score_v03040(self, item, item_id=None):
+        # Only the synchronous scoring of ONE candidate; never wrap auto-equip
+        # mutations or its awaits in a shared stat snapshot.
+        from systems.hotpaths_v11709 import stats_scope
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('eq_auto_score'), stats_scope(self):
+            return super().auto_equipment_score_v03040(item, item_id)
+
     async def mob_defeated(self, mob):
         # Keep the canonical reward path (including helper XP) unchanged.
         # Diagnostics distinguish reward work from physical EQ ledger checks.

@@ -185,6 +185,8 @@ def run():
     assert room_index_test() == 31
     from validation.current_atlas_room_latency_v11711_regression import run as atlas_room_latency_test
     assert atlas_room_latency_test() == 105
+    from validation.current_gc_quest_eq_v11712_regression import run as gc_quest_eq_test
+    assert gc_quest_eq_test() == 43
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

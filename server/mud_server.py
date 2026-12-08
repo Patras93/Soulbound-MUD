@@ -727,6 +727,8 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # Runtime item additions update it incrementally, not during startup again.
         from systems.current_hotpaths_v11691 import prepare_sale_index
         prepare_sale_index(ITEMS)
+        from systems.quest_reads_v11712 import prepare_crafted_index
+        prepare_crafted_index(ITEMS)
         index_actor = Session.__new__(Session)
         index_actor._v11644_get_room_index()
         # Pure geometry: no character, database or achievement operations.
@@ -760,7 +762,9 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # v115: only persisted and due Fame rewards, completely audio-optional.
         from systems.v115.fame_online_scheduler import fame_online_scheduler_v115
         fame_v115_task = asyncio.create_task(fame_online_scheduler_v115(self))
-        background = (wander_task, xp_event_task, latency_task, fame_v115_task)
+        from systems.gc_policy_v11712 import manage_gc
+        gc_task = asyncio.create_task(manage_gc(self))
+        background = (wander_task, xp_event_task, latency_task, fame_v115_task, gc_task)
         serve_task = asyncio.create_task(server.serve_forever())
         stop_task = asyncio.create_task(stop_event.wait()) if control is not None else None
         try:
