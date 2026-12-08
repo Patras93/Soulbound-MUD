@@ -266,6 +266,29 @@ class Database(
             return max(1, min(V021_WORLD_TIER_MAX, int(row['tier'])))
         return super().world_tier_v021(account_id)
 
+    @eq_report_read_v11707
+    def active_class_rows(self, account_id, primary_class):
+        return super().active_class_rows(account_id, primary_class)
+
+    @eq_report_read_v11707
+    def class_progress_row(self, account_id, class_name):
+        return super().class_progress_row(account_id, class_name)
+
+    @eq_report_read_v11707
+    def quest(self, account_id, quest_id):
+        return super().quest(account_id, quest_id)
+
+    @eq_report_read_v11707
+    def distinct_category_items_v023(self, account_id, quest_id):
+        return super().distinct_category_items_v023(account_id, quest_id)
+
+    def total_items_across_storage_and_inventory(self, account_id, item_ids, container=None):
+        return self._quest_stock_read_v11712(account_id, self._v104_crafting_ids(item_ids), container)
+
+    @eq_report_read_v11707
+    def _quest_stock_read_v11712(self, account_id, item_ids, container):
+        return super().total_items_across_storage_and_inventory(account_id, item_ids, container)
+
     def achievement_exists_v11709(self, account_id, achievement_id):
         return self.conn.execute("SELECT 1 FROM achievements WHERE account_id=? AND achievement_id=?", (account_id, achievement_id)).fetchone() is not None
 
