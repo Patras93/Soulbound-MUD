@@ -218,6 +218,8 @@ def scale_template(source,level,rank):
     """
     from core import balance_math as bm
     level=max(1,int(level));base=min(level,800);out=deepcopy(source)
+    from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY
+    out.pop(FIXED_KEY,None);out.pop(STAGE_KEY,None)
     bm.runtime_mob_balance('v117_auto',out,base,rank)
     # Integer arithmetic avoids float overflow in uncapped worlds.
     cap=9_000_000_000_000_000_000
@@ -318,6 +320,8 @@ def install_world(World,MobState):
             key=f'v117_pack:{room_id}:{existing+n+1}'
             if key in self.mobs:continue
             mid=source[n%len(source)]
+            if lazy is not None:
+                self._live_spawn_balance_v11714(room_id, mid, restore=True)
             template=MOB_TEMPLATES[mid]
             self.mobs[key]=MobState(key=key,room_id=room_id,template_id=mid,
                 hp=template['max_hp'],home_room_id=room_id,next_wander_at=float('inf'))

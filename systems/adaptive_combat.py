@@ -106,7 +106,10 @@ def adaptive_encounter_stage_v2325(template, room=None):
     """
     if not isinstance(template, dict) or template.get("training_dummy"):
         return 0
+    from systems.authored_threat_v11714 import STAGE_KEY
     candidates = [adaptive_dungeon_floor_v2325(template)]
+    if template.get(STAGE_KEY):
+        candidates.append(int(template[STAGE_KEY]))
     for data in (template, room):
         if not isinstance(data, dict):
             continue

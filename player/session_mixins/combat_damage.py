@@ -163,6 +163,13 @@ class SessionCombatDamageMixin:
                 # underlevelled hunting grounds across the entire world.
                 from systems.adaptive_switch_v102006 import enabled, reset_mob
                 if not enabled():
+                    from systems.authored_threat_v11714 import FIXED_KEY
+                    if template.get(FIXED_KEY):
+                        # The new fixed encounter must not change HP when a
+                        # stronger player/party enters or a skill is learned.
+                        if getattr(mob, 'adaptive_max_hp_v11330', 0):
+                            reset_mob(mob, template)
+                        return None
                     from systems.adaptive_combat import authored_stage_challenge_multiplier_v11650
                     import time as _time_v11650
                     members = self.adaptive_party_members_v11330(mob)
@@ -784,8 +791,10 @@ class SessionCombatDamageMixin:
                     if adaptive["already_scaled"]
                     else "prognoza przed rozpoczęciem walki"
                 )
+                from systems.authored_threat_v11714 import FIXED_KEY
+                policy_label = "Stałe parametry etapu (bez skalowania do graczy)" if template.get(FIXED_KEY) and not enabled() else f"Adaptive Combat, {adaptive_state}"
                 await self.send(
-                    f"Adaptive Combat, {adaptive_state}: HP "
+                    f"{policy_label}: HP "
                     f"{adaptive['current_hp']} z {adaptive['max_hp']}; "
                     f"bazowe max HP {adaptive['base_max_hp']}; "
                     f"mnożnik HP x{adaptive['hp_multiplier']:.2f}; "
@@ -820,6 +829,8 @@ class SessionCombatDamageMixin:
                     "Drop chance i unikalne dropy nie są przez ten mnożnik zwiększane."
                 )
 
+                if template.get(FIXED_KEY):
+                    await self.send("Prognoza zwykłych akcji nie uwzględnia leczenia, skilli, V-MAX ani ataków całej grupy potworów.")
                 elite_text = template.get(
                     "elite_affix_text"
                 )

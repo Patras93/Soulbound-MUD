@@ -42,7 +42,8 @@ class ExpCalculationV109Mixin:
             nagrody po przekroczeniu jednego sztucznego progu.
             """
             power = self.combat_xp_power_v023()
-            target = v0190_mob_stage(template)
+            from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY, risk_bonus
+            target = int(template[STAGE_KEY]) if template.get(FIXED_KEY) else v0190_mob_stage(template)
             delta = float(target) - float(power)
 
             if delta >= 0.0:
@@ -56,6 +57,9 @@ class ExpCalculationV109Mixin:
                 DYNAMIC_KILL_XP_MIN_MULTIPLIER,
                 min(DYNAMIC_KILL_XP_MAX_MULTIPLIER, multiplier),
             )
+
+            if template.get(FIXED_KEY):
+                multiplier = risk_bonus(target, power, multiplier)
 
             if delta <= -120:
                 label = "trywialny"

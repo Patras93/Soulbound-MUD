@@ -1206,18 +1206,37 @@ def v0866_threat_label(target, power):
     return "Ekstremalny"
 
 
+_ZONE_ROOM_INDEX_V11713 = None
+
+
+def zone_room_index_v11713(rooms):
+    from data import catalog_mutations as cm
+    from core.perf_diagnostics_v11320 import performance_phase
+    global _ZONE_ROOM_INDEX_V11713
+    stamp = (len(rooms), cm.ROOM_NAMES_GENERATION_V11691)
+    old = _ZONE_ROOM_INDEX_V11713
+    if old is not None and old[0] is rooms and old[1] == stamp:
+        return old[2]
+    with performance_phase('threat_zone_index'):
+        groups = {}
+        for rid, room in rooms.items():
+            groups.setdefault(room.get('zone'), []).append(rid)
+        _ZONE_ROOM_INDEX_V11713 = (rooms, stamp, groups)
+        _ZONE_THREAT_CACHE.clear()
+    return groups
+
+
 def v0866_zone_threat_profile(zone):
     from data.rooms import ROOMS  # canonical current dependency
     v0866_room_spawn_index()
+    groups = zone_room_index_v11713(ROOMS)
     cache_key = str(zone or "")
     cached = _ZONE_THREAT_CACHE.get(cache_key)
     if cached is not None:
         return cached
     room_targets = []
     boss_targets = []
-    for room_id, room in ROOMS.items():
-        if room.get("zone") != zone:
-            continue
+    for room_id in groups.get(zone, ()):
         profile = v0866_room_threat_profile(room_id, fallback=1)
         if profile["normal_count"] or profile["variant_count"]:
             room_targets.append(profile["target"])

@@ -249,6 +249,17 @@ class World:
                     tpl["max_hp"] = max(1, int(authored.get("max_hp", 1) or 1))
                     tpl["damage"] = max(1, int(authored.get("damage", 1) or 1))
 
+    def _live_spawn_balance_v11714(self, room_id, template_id, *, restore=False):
+        from core.runtime_rules import get_rule
+        from data.mobs import MOB_TEMPLATES
+        from systems.authored_threat_v11714 import authored_stage, live_template
+        template = MOB_TEMPLATES[template_id]
+        stage = authored_stage(template) if hasattr(self, 'lazy_rooms_v11702') else 0
+        get_rule('v0190_apply_combat_template')(template)
+        if restore:
+            self._restore_v105_authored_stage(room_id, template_id)
+        live_template(self, template_id, captured_stage=stage)
+
     def __init__(self, *, lazy=False):
         from data.mobs import MOB_TEMPLATES  # canonical current dependency
         import random  # explicit current dependency
@@ -287,8 +298,7 @@ class World:
             n = counts[(room_id, spawn_template_id)]
             key = f"{room_id}:{spawn_template_id}:{n}"
             template_id = self._elite_spawn_template_v11338(spawn_template_id)
-            v0190_apply_combat_template(MOB_TEMPLATES[template_id])
-            self._restore_v105_authored_stage(room_id, template_id)
+            self._live_spawn_balance_v11714(room_id, template_id, restore=True)
             self.mobs[key] = MobState(
                 key=key, room_id=room_id, template_id=template_id,
                 hp=MOB_TEMPLATES[template_id]["max_hp"],
@@ -318,7 +328,7 @@ class World:
             if legend_id not in MOB_TEMPLATES:
                 clone = build_legendary_v1250(source_id, source, legend_rank)
                 _catalog_mut.catalog_assign(clone, "MOB_TEMPLATES", MOB_TEMPLATES, (legend_id,))
-                v0190_apply_combat_template(MOB_TEMPLATES[legend_id])
+                self._live_spawn_balance_v11714('', legend_id)
             return legend_id
         affix = elite_roll_affix_v11338(source)
         if not affix:
@@ -329,7 +339,7 @@ class World:
             _catalog_mut.catalog_assign(
                 clone, "MOB_TEMPLATES", MOB_TEMPLATES, (variant_id,)
             )
-            v0190_apply_combat_template(MOB_TEMPLATES[variant_id])
+            self._live_spawn_balance_v11714('', variant_id)
         return variant_id
 
     def _terrain_scaled_template_v0362(self, room_id, template_id):
@@ -375,6 +385,11 @@ class World:
             base_stage = int(template.get("generator_level", 1) or 1)
         except Exception:
             base_stage = 1
+        if hasattr(self, 'lazy_rooms_v11702') and not room.get('v117_auto_level'):
+            from systems.authored_threat_v11714 import authored_stage, excluded
+            if not excluded(template):
+                stage = max(stage, room_stage, recommended)
+                base_stage = max(base_stage, authored_stage(template))
         rank = balance_math.mob_rank(template)
         is_terrain_rank = rank in ("normal", "elite", "rare")
         needs_room_clone = stage > base_stage
@@ -391,6 +406,10 @@ class World:
             clone["terrain_runtime_clone_v0362"] = True
             clone["terrain_room_stage_v0362"] = runtime_stage
             balance_math.runtime_mob_balance(runtime_id, clone, runtime_stage, rank=rank)
+            if hasattr(self, 'lazy_rooms_v11702') and runtime_stage > 100 and not room.get('v117_auto_level'):
+                from systems.authored_threat_v11714 import STAGE_KEY, excluded
+                if not excluded(clone):
+                    clone[STAGE_KEY] = runtime_stage
             if is_terrain_rank and runtime_stage >= 50:
                 # Level 50 ~= 1.5x HP, 100 = 2x, 200 = 3x, 300+ = 4x.
                 # Damage rises more gently: +5% at 50, +10% at 100,
@@ -448,8 +467,7 @@ class World:
             lazy.register(room_id, spawn_template_id, key)
             return self.mobs.get(key)
         template_id = self._elite_spawn_template_v11338(spawn_template_id)
-        v0190_apply_combat_template(MOB_TEMPLATES[template_id])
-        self._restore_v105_authored_stage(room_id, template_id)
+        self._live_spawn_balance_v11714(room_id, template_id, restore=True)
         mob = MobState(
             key=key, room_id=room_id, template_id=template_id,
             hp=MOB_TEMPLATES[template_id]["max_hp"],
@@ -690,6 +708,8 @@ class World:
                 )
                 if not template_id:
                     continue
+                from systems.authored_threat_v11714 import live_template
+                live_template(self, template_id)
                 mob = MobState(
                     key=f"{event_key}:{template_id}", room_id=str(room_id), template_id=template_id,
                     hp=MOB_TEMPLATES[template_id]["max_hp"], home_room_id=str(room_id),
@@ -733,6 +753,8 @@ class World:
         template_id, _ = dynamic_world_v029.build_nemesis_template(record, MOB_TEMPLATES, balance_math)
         if not template_id:
             return None
+        from systems.authored_threat_v11714 import live_template
+        live_template(self, template_id)
         mob = MobState(
             key=f"v029nemesis:{account_id}:{int(record['rank'])}:{template_id}",
             room_id=room_id, template_id=template_id, hp=MOB_TEMPLATES[template_id]["max_hp"],
@@ -762,7 +784,7 @@ class World:
             if not template_id or template_id not in MOB_TEMPLATES:
                 continue
             key = f"{event_key}:{template_id}"
-            v0190_apply_combat_template(MOB_TEMPLATES[template_id])
+            self._live_spawn_balance_v11714(room_id, template_id)
             mob = MobState(
                 key=key, room_id=room_id, template_id=template_id,
                 hp=MOB_TEMPLATES[template_id]["max_hp"], home_room_id=room_id,
@@ -790,6 +812,8 @@ class World:
             if existing:
                 created.append(existing); continue
             tid=encounter["template_id"]
+            from systems.authored_threat_v11714 import live_template
+            live_template(self, tid)
             mob=MobState(key=f"{event_key}:{tid}",room_id=room_id,template_id=tid,hp=MOB_TEMPLATES[tid]["max_hp"],home_room_id=room_id,
                 next_wander_at=time.time()+random.uniform(MOB_WANDER_MIN_SECONDS,MOB_WANDER_MAX_SECONDS))
             mob.v020_event_key=event_key; mob.v016_expires_at=float(encounter["expires_at"]); mob.v016_ephemeral=True
@@ -837,6 +861,8 @@ class World:
             if not template_id:
                 continue
             key = f"{event_key}:{template_id}"
+            from systems.authored_threat_v11714 import live_template
+            live_template(self, template_id)
             mob = MobState(
                 key=key, room_id=room_id, template_id=template_id,
                 hp=MOB_TEMPLATES[template_id]["max_hp"], home_room_id=room_id,
@@ -867,6 +893,8 @@ class World:
         tid = V018_TITAN_TEMPLATES.get(event["kind"])
         if not tid:
             return None
+        from systems.authored_threat_v11714 import live_template
+        live_template(self, tid)
         mob = MobState(
             key=f"{event_key}:{tid}", room_id=room_id, template_id=tid,
             hp=MOB_TEMPLATES[tid]["max_hp"], home_room_id=room_id,
@@ -965,7 +993,7 @@ class World:
         if key in self.mobs: return True
         template_id=event['template_id']
         if template_id not in MOB_TEMPLATES: return False
-        v0190_apply_combat_template(MOB_TEMPLATES[template_id])
+        self._live_spawn_balance_v11714(room_id, template_id)
         mob=MobState(
             key=key, room_id=str(room_id), template_id=template_id,
             hp=int(MOB_TEMPLATES[template_id]['max_hp']),
@@ -995,7 +1023,7 @@ class World:
         template_id=event['template_id']
         if template_id not in MOB_TEMPLATES:
             return False
-        v0190_apply_combat_template(MOB_TEMPLATES[template_id])
+        self._live_spawn_balance_v11714(room_id, template_id)
         mob=MobState(key=key,room_id=str(room_id),template_id=template_id,
             hp=int(MOB_TEMPLATES[template_id]['max_hp']),home_room_id=str(room_id),
             next_wander_at=event['expires_at'])
@@ -1019,7 +1047,7 @@ class World:
         template_id = event['template_id']
         if template_id not in MOB_TEMPLATES:
             return False
-        v0190_apply_combat_template(MOB_TEMPLATES[template_id])
+        self._live_spawn_balance_v11714(room_id, template_id)
         mob = MobState(key=key, room_id=str(room_id), template_id=template_id,
                        hp=int(MOB_TEMPLATES[template_id]['max_hp']),
                        home_room_id=str(room_id), next_wander_at=event['expires_at'])
@@ -1336,8 +1364,7 @@ class World:
                     mob.template_id = self._elite_spawn_template_v11338(
                         source_template_id
                     )
-                    v0190_apply_combat_template(MOB_TEMPLATES[mob.template_id])
-                    self._restore_v105_authored_stage(mob.room_id, mob.template_id)
+                    self._live_spawn_balance_v11714(mob.room_id, mob.template_id, restore=True)
                     mob.alive = True
                     mob.hp = MOB_TEMPLATES[mob.template_id]["max_hp"]
                     mob.engaged_by = None
