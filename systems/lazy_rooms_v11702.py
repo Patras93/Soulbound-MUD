@@ -52,13 +52,11 @@ class LazyRooms:
 
     def _make(self, room, key, template, now):
         from data.mobs import MOB_TEMPLATES
-        from core.runtime_rules import get_rule
         from world.dynamic_content import MOB_WANDER_MIN_SECONDS, MOB_WANDER_MAX_SECONDS
         if key in self.known or key in self.world.mobs:
             return
         template = self.world._elite_spawn_template_v11338(template)
-        get_rule('v0190_apply_combat_template')(MOB_TEMPLATES[template])
-        self.world._restore_v105_authored_stage(room, template)
+        self.world._live_spawn_balance_v11714(room, template, restore=True)
         mob = self.mob_type(key=key, room_id=room, template_id=template,
                             hp=MOB_TEMPLATES[template]['max_hp'], home_room_id=room,
                             next_wander_at=now + random.uniform(MOB_WANDER_MIN_SECONDS, MOB_WANDER_MAX_SECONDS))

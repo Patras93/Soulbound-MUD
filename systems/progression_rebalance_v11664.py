@@ -54,6 +54,9 @@ def live_kill_reward_v11664(session, template, *, stage, combat_multiplier=1.0,
     from systems.adaptive_combat import adaptive_combat_rank_v11330
     if template.get('training_dummy') or float(combat_multiplier or 0.0) <= 0:
         return {'character':0,'soul':0,'class':0,'stat':0}
+    from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY
+    if template.get(FIXED_KEY):
+        stage=max(1,int(template.get(STAGE_KEY,stage)))
     rank=adaptive_combat_rank_v11330(template)
     factor=RANK_TENTHS[rank]/10.0
     # The fight's meaningful party/area bonuses stay, but cannot recreate the
@@ -82,6 +85,11 @@ def live_kill_reward_v11664(session, template, *, stage, combat_multiplier=1.0,
     stat_need=sum(thresholds)//len(thresholds) if thresholds else 1000
     stat_level=max(1,int(round(sum(int(getattr(char,k,1)) for k in fields)/len(fields)))) if fields else lvl
     result['stat']=payout(stat_need,stat_level)
+    if template.get(FIXED_KEY):
+        from config.balance import STAT_XP_REWARD_MULTIPLIER
+        # Character.add_stat_progress applies this legacy factor afterwards.
+        # Do not accelerate a requirement-based source formula twice.
+        result['stat']=max(1,int(round(result['stat']/max(1.,float(STAT_XP_REWARD_MULTIPLIER)))))
     return result
 
 

@@ -15,7 +15,8 @@ from time import monotonic, perf_counter
 
 MIB = 1024 * 1024
 PRESSURE_BYTES = 128 * MIB
-MAX_FULL_AGE = 90 * 60
+MAX_FULL_AGE = 90 * 60  # base/fallback when memory telemetry is unavailable
+MAX_ADAPTIVE_AGE = 6 * 60 * 60
 IDLE_FULL_AGE = 120
 
 
@@ -62,6 +63,7 @@ class GCPolicy:
         self.young_runs = 0
         self.debt = False
         self.idle_collected = False
+        self.full_age_limit = MAX_FULL_AGE
 
     def choose(self, now, memory, count, *, idle, transaction=False):
         if not idle:
@@ -72,7 +74,8 @@ class GCPolicy:
         pressure = memory is not None and self.baseline is not None and memory - self.baseline >= PRESSURE_BYTES
         if pressure:
             return 2, 'memory'
-        if age >= MAX_FULL_AGE:
+        limit = self.full_age_limit if memory is not None and self.baseline is not None else MAX_FULL_AGE
+        if age >= limit:
             return 2, 'age'
         if idle and not self.idle_collected and age >= IDLE_FULL_AGE and (self.debt or count >= self.young_threshold):
             return 2, 'idle'
@@ -80,9 +83,15 @@ class GCPolicy:
             return (1, 'middle') if self.young_runs >= self.middle_every else (0, 'young')
         return None
 
-    def collected(self, generation, now, memory, *, idle=False):
+    def collected(self, generation, now, memory, *, idle=False, recovered=None, reason=None):
         self.last_young = now
         if generation == 2:
+            # Zero-yield full scans are expensive. Back off only when memory
+            # is measurable; a pressure-triggered scan never extends the limit.
+            if recovered == 0 and memory is not None and reason != "memory":
+                self.full_age_limit = min(MAX_ADAPTIVE_AGE, self.full_age_limit * 2)
+            elif recovered is not None or memory is None:
+                self.full_age_limit = MAX_FULL_AGE
             self.last_full = now
             self.baseline = memory
             self.young_runs = 0
@@ -119,7 +128,7 @@ async def manage_gc(server):
         memory = read_memory()
         policy = GCPolicy(monotonic(), memory, thresholds)
         next_sample = 0.0
-        print('[GC POLICY v11712] kolekcje mlode aktywne; pelne preferowane bez sesji; limit odroczenia 90 min, prog wzrostu pamieci 128 MiB', flush=True)
+        print('[GC POLICY v11713] kolekcje mlode aktywne; pelne preferowane bez sesji; limit adaptacyjny 90-360 min, bez pomiaru 90 min, prog wzrostu pamieci 128 MiB', flush=True)
         while True:
             await asyncio.sleep(0.5)
             now = monotonic()
@@ -140,6 +149,8 @@ async def manage_gc(server):
             elapsed = perf_counter() - start
             if generation == 2:
                 memory = read_memory()
-            policy.collected(generation, monotonic(), memory, idle=idle)
+            policy.collected(generation, monotonic(), memory, idle=idle, recovered=count, reason=reason)
             if generation == 2 or elapsed >= 0.1:
-                print(f'[GC POLICY v11712] generacja={generation}; powod={reason}; czas_ms={elapsed*1000:.1f}; zebrane={count}; sesje={len(server.sessions)}', flush=True)
+                mem_text = f'{memory / MIB:.1f}' if memory is not None else 'brak'
+                limit = policy.full_age_limit if memory is not None else MAX_FULL_AGE
+                print(f'[GC POLICY v11713] generacja={generation}; powod={reason}; czas_ms={elapsed*1000:.1f}; zebrane={count}; sesje={len(server.sessions)}; pamiec_MiB={mem_text}; limit_min={limit//60}', flush=True)

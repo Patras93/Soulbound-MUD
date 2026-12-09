@@ -201,6 +201,26 @@ def main():
         instance = None
         try:
             instance=MudServer()
+            # Real lazy world: wake the reported stage-1240 hunting ground.
+            from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY, fixed_floors
+            from data.mobs import MOB_TEMPLATES
+            from systems.adaptive_combat import adaptive_combat_rank_v11330
+            lazy=instance.world.lazy_rooms_v11702
+            candidates=[rid for rid, mids in lazy.initial.items()
+                        if any(MOB_TEMPLATES[mid].get('endgame_region_mastery')==1240
+                               for mid in mids if mid in MOB_TEMPLATES)]
+            assert candidates, 'missing stage-1240 live spawn'
+            rid=candidates[0]
+            lazy.wake(rid)
+            group=[m for m in instance.world.mobs.values() if m.room_id==rid]
+            assert group, 'stage-1240 room must spawn'
+            fixed=[MOB_TEMPLATES[m.template_id] for m in group
+                   if MOB_TEMPLATES[m.template_id].get(FIXED_KEY)]
+            assert fixed and any(t[STAGE_KEY]>=1240 for t in fixed), fixed
+            for tpl in fixed:
+                hp,damage=fixed_floors(tpl[STAGE_KEY],adaptive_combat_rank_v11330(tpl))
+                assert tpl['max_hp']>=hp and tpl['damage']>=damage
+            print(f'LIVE STATIC THREAT v11714: {len(fixed)}/{len(group)} fixed mobs; stage {max(t[STAGE_KEY] for t in fixed)} PASS',flush=True)
             tables={row[0] for row in instance.db.conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             required={'v110_event_progress','v110_event_death_receipts',

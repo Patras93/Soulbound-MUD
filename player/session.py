@@ -454,7 +454,9 @@ class Session(
                EXP_AREA_TARGET_POWER.get(area.get('id')), stamp)
         cache = local_cache if local_cache is not None else scope[1]
         if key not in cache:
-            cache[key] = super().exp_area_target_power(area, room_id=room_id)
+            from core.perf_diagnostics_v11320 import performance_phase
+            with performance_phase("exp_area_target"):
+                cache[key] = super().exp_area_target_power(area, room_id=room_id)
         return cache[key]
 
     async def equipment(self, mode=''):

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import traceback
+from time import perf_counter
 
 ROOT = Path(__file__).resolve().parent
 LOG_DIR = Path(os.environ.get("SOULBOUND_LOG_DIR") or (ROOT / "logs")).resolve()
@@ -92,6 +93,7 @@ def _forward(stream, kind: str, all_log: logging.Logger, error_log: logging.Logg
 
 
 def _backup_safely(reason: str, all_log: logging.Logger, error_log: logging.Logger) -> bool:
+    started = perf_counter()
     try:
         result = create_backup(reason)
         all_log.info("BACKUP %s OK | %s", reason, result)
@@ -100,6 +102,8 @@ def _backup_safely(reason: str, all_log: logging.Logger, error_log: logging.Logg
         all_log.error("BACKUP %s BLAD | %s: %s", reason, type(exc).__name__, exc)
         error_log.error("BACKUP %s BLAD | %s: %s", reason, type(exc).__name__, exc)
         return False
+    finally:
+        all_log.info("[PERF BACKUP v11713] reason=%s; wall_ms=%.1f", reason, (perf_counter()-started)*1000)
 
 
 def _backup_hourly(stop_signal: threading.Event, all_log: logging.Logger, error_log: logging.Logger) -> None:

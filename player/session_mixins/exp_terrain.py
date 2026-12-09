@@ -168,25 +168,32 @@ class SessionExpTerrainMixin(
                 "wraz z Biegłością klas, Soul Levelem, statystykami i wyposażeniem."
             )
 
+            from time import perf_counter
+            from core.perf_diagnostics_v11320 import performance_phase
+            last_yield = perf_counter()
             for number, area in enumerate(
                 EXP_AREAS,
                 1,
             ):
                 # Stream large lists without monopolising the game loop.
-                if number % 8 == 1:
+                if number % 8 == 1 or perf_counter() - last_yield >= 0.02:
                     import asyncio
                     await asyncio.sleep(0)
-                marker = (
-                    " Polecane dla ciebie."
-                    if self.exp_area_recommended(area)
-                    else ""
-                )
-                await self.send(
-                    f"{number}. {area['name']}. "
-                    f"{self.exp_area_category_text(area)}. "
-                    f"{area['description']}"
-                    f"{marker}"
-                )
+                    last_yield = perf_counter()
+                with performance_phase('exp_area_row'):
+                    marker = (
+                        " Polecane dla ciebie."
+                        if self.exp_area_recommended(area)
+                        else ""
+                    )
+                    line = (
+                        f"{number}. {area['name']}. "
+                        f"{self.exp_area_category_text(area)}. "
+                        f"{area['description']}"
+                        f"{marker}"
+                    )
+                with performance_phase('exp_area_send'):
+                    await self.send(line)
 
             await self.send(
                 "Szczegóły: expowiska nazwa. "
