@@ -85,9 +85,11 @@ class SessionCraftingMixin:
     def recipe_distinct_ingredient_choices(self, recipe):
             pool = tuple(recipe.get("distinct_ingredient_pool") or ())
             needed = max(0, int(recipe.get("distinct_ingredient_count", 0) or 0))
+            from systems.profession_reads_v11715 import pool_stock
+            stock = pool_stock(self.server.db, self.account_id, pool, self.recipe_container_for_item) if len(pool) >= 32 else None
             available = [
                 item_id for item_id in pool
-                if self.available_recipe_item(item_id) > 0
+                if (stock[item_id] if stock is not None else self.available_recipe_item(item_id)) > 0
             ]
             return available[:needed]
 
@@ -95,12 +97,14 @@ class SessionCraftingMixin:
             """Wybiera dowolną liczbę sztuk z jednej puli, także kilka tego samego ID."""
             pool = tuple(recipe.get("pooled_ingredient_pool") or ())
             needed = max(0, int(recipe.get("pooled_ingredient_count", 0) or 0))
+            from systems.profession_reads_v11715 import pool_stock
+            stock = pool_stock(self.server.db, self.account_id, pool, self.recipe_container_for_item) if needed and len(pool) >= 32 else None
             selected = []
             remaining = needed
             for item_id in pool:
                 if remaining <= 0:
                     break
-                available = max(0, int(self.available_recipe_item(item_id)))
+                available = max(0, int(stock[item_id] if stock is not None else self.available_recipe_item(item_id)))
                 take = min(remaining, available)
                 if take > 0:
                     selected.extend([item_id] * take)
@@ -482,14 +486,8 @@ class SessionCraftingMixin:
             ):
                 await self.smelt_wait_v1124(action_seconds)
             else:
-                # v102.00.9: distinguish deliberate craft wait from engine work.
-                _wait_start_v102009 = __import__('time').perf_counter()
-                try:
-                    await asyncio.sleep(action_seconds)
-                finally:
-                    self._perf_intentional_wait_v102009 = getattr(
-                        self, '_perf_intentional_wait_v102009', 0.0
-                    ) + (__import__('time').perf_counter() - _wait_start_v102009)
+                from core.perf_diagnostics_v11320 import intentional_sleep
+                await intentional_sleep(action_seconds)
 
             # v106: reserve the COMPLETE recipe before mutation, including
             # direct, distinct and pooled ingredients which may share IDs.

@@ -179,7 +179,7 @@ class SessionCommandLoopMixin:
             _perf_elapsed_v0718 = time.perf_counter() - _perf_started_v0718
             # Deliberate recipe timers and character-menu input are not engine work.
             _perf_wait_v102009 = min(_perf_elapsed_v0718, max(0.0, float(
-                getattr(self, '_perf_intentional_wait_v102009', 0.0))))
+                getattr(self, '_perf_intentional_wait_v102009', 0.0) + _perf_scope_v11320.intentional_wait)))
             _perf_work_v102009 = max(0.0, _perf_elapsed_v0718 - _perf_wait_v102009)
             self.__dict__.pop('_perf_intentional_wait_v102009', None)
             if _perf_work_v102009 >= 0.25:

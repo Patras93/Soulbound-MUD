@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from contextlib import contextmanager
 from functools import wraps
 from time import perf_counter, process_time
+import asyncio
 
 
 @contextmanager
@@ -43,20 +44,34 @@ class PerformanceScope:
     sql_commit_seconds: float = 0.0
     closed: bool = False
     phases: dict = field(default_factory=dict)
+    owner_task: int | None = None
+    intentional_wait: float = 0.0
 
 
 def begin(kind):
     scope = PerformanceScope(str(kind)[:32], perf_counter(), process_time())
+    try:
+        task = asyncio.current_task()
+        scope.owner_task = id(task) if task is not None else None
+    except RuntimeError:
+        scope.owner_task = None  # synchronous diagnostics/tests
     return scope, _ACTIVE.set(scope)
 
 
 def current():
-    return _ACTIVE.get()
+    scope = _ACTIVE.get()
+    if scope is None or scope.closed:
+        return None
+    try:
+        task = asyncio.current_task()
+    except RuntimeError:
+        task = None
+    return scope if scope.owner_task == (id(task) if task is not None else None) else None
 
 
 def note_sql(seconds, *, commit=False):
-    scope = _ACTIVE.get()
-    if scope is None or scope.closed:
+    scope = current()
+    if scope is None:
         return
     if commit:
         scope.sql_commits += 1
@@ -68,9 +83,25 @@ def note_sql(seconds, *, commit=False):
             scope.sql_max = seconds
 
 
+async def intentional_sleep(seconds):
+    """Measure an existing gameplay timer, without changing its duration.
+
+    A task spawned by a command must not charge its timer to that command.
+    Cancellation is propagated and closed scopes are never updated.
+    """
+    scope = current()
+    owned = scope is not None
+    started = perf_counter() if owned else None
+    try:
+        await asyncio.sleep(seconds)
+    finally:
+        if owned and not scope.closed:
+            scope.intentional_wait += max(0.0, perf_counter() - started)
+
+
 def finish(scope, token, *, minimum=0.25, intentional_wait=0.0):
     total = max(0.0, perf_counter() - scope.start)
-    wait = min(total, max(0.0, float(intentional_wait)))
+    wait = min(total, max(0.0, float(intentional_wait) + scope.intentional_wait))
     elapsed = total - wait
     cpu = process_time() - scope.cpu_start
     scope.closed = True
