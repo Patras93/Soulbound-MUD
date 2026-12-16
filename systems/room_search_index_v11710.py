@@ -38,14 +38,20 @@ def _repair_names(actor, rooms, data, rows, changed):
     zones, exact, aliases = data
     touched_zones, touched_names = set(), set()
     rank = {rid: i for i, rid in enumerate(rows)}
+    drop_zones, drop_names = {}, {}
     for rid, signature in changed:
         _, old_zone, old_names, _ = rows[rid]
         if old_zone:
-            zones[old_zone].remove(rid)
-            touched_zones.add(old_zone)
+            drop_zones.setdefault(old_zone, set()).add(rid)
         for name in old_names:
-            exact[name].remove(rid)
-            touched_names.add(name)
+            drop_names.setdefault(name, set()).add(rid)
+    for zone, removed in drop_zones.items():
+        zones[zone][:] = [rid for rid in zones[zone] if rid not in removed]
+        touched_zones.add(zone)
+    for name, removed in drop_names.items():
+        exact[name][:] = [rid for rid in exact[name] if rid not in removed]
+        touched_names.add(name)
+    for rid, signature in changed:
         row = rows[rid] = _row(actor, rid, rooms[rid], signature)
         _, zone, names, _ = row
         aliases[rid] = names

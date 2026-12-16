@@ -21,6 +21,7 @@ def plan_recipe_ingredients(db, account_id, recipe, container_for_item):
     guard_recipe(db, recipe)
     amounts = defaultdict(int)
     containers = {}
+    stock = None
 
     def available(item):
         iid = str(item)
@@ -28,9 +29,12 @@ def plan_recipe_ingredients(db, account_id, recipe, container_for_item):
             container = container_for_item(iid)
             containers[iid] = container
         container = containers[iid]
-        quantity = db.item_qty(account_id, iid)
-        if container:
-            quantity += db.storage_qty(account_id, container, iid)
+        if stock is not None and iid in stock:
+            quantity = stock[iid]
+        else:
+            quantity = db.item_qty(account_id, iid)
+            if container:
+                quantity += db.storage_qty(account_id, container, iid)
         return require_sqlite_int64('v106.crafting.available', quantity)
 
     def add(item, quantity):
@@ -50,6 +54,9 @@ def plan_recipe_ingredients(db, account_id, recipe, container_for_item):
 
     distinct_pool = tuple(dict.fromkeys(str(x) for x in recipe.get('distinct_ingredient_pool') or ()))
     pooled_pool = tuple(dict.fromkeys(str(x) for x in recipe.get('pooled_ingredient_pool') or ()))
+    from systems.profession_reads_v11715 import pool_stock
+    pool_ids = tuple(dict.fromkeys((*distinct_pool, *pooled_pool)))
+    stock = pool_stock(db, account_id, pool_ids, container_for_item)
     # Prefer species outside the pooled objective. Selecting a pooled resource
     # for the distinct objective when a non-pooled species is available can
     # falsely report insufficient ingredients even though a valid plan exists.

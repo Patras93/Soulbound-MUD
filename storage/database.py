@@ -264,6 +264,54 @@ class Database(
     def _quest_stock_read_v11712(self, account_id, item_ids, container):
         return super().total_items_across_storage_and_inventory(account_id, item_ids, container)
 
+    def profession(self, account_id, profession):
+        from systems.profession_reads_v11715 import existing_progress
+        row = existing_progress(self, 'profession', account_id, profession)
+        return row if row is not None else super().profession(account_id, profession)
+
+    def tool(self, account_id, tool_type):
+        from systems.profession_reads_v11715 import existing_progress
+        row = existing_progress(self, 'tool', account_id, tool_type)
+        return row if row is not None else super().tool(account_id, tool_type)
+
+    def unlock_achievement(self, account_id, achievement_id, name, tier):
+        # Do not change commit ownership of any already open transaction.
+        if not self.conn.in_transaction and self.achievement_exists_v11709(account_id, achievement_id):
+            return False
+        return super().unlock_achievement(account_id, achievement_id, name, tier)
+
+    def set_achievement_metric_max(self, account_id, metric, value):
+        value = max(0, int(value))
+        if not self.conn.in_transaction and value <= 2**63 - 1:
+            row = self.conn.execute(
+                "SELECT value FROM achievement_progress WHERE account_id=? AND metric=?",
+                (account_id, metric)).fetchone()
+            # Missing zero rows are still initialized; increases still use the
+            # original UPSERT, commit and readback. Avoid no-op writes only.
+            if row is not None and int(row["value"]) >= value:
+                return int(row["value"])
+        return super().set_achievement_metric_max(account_id, metric, value)
+
+    def recipe_stock_v11715(self, account_id, containers):
+        # Same exact inventory and designated container as item_qty/storage_qty.
+        # Chunk below the historic SQLite variable limit; sum in Python ints.
+        quantities = dict.fromkeys(containers, 0)
+        ids = tuple(containers)
+        for start in range(0, len(ids), 400):
+            chunk = ids[start:start+400]
+            marks = ",".join("?" for _ in chunk)
+            params = (account_id, *chunk)
+            for row in self.conn.execute(
+                    "SELECT item_id,quantity FROM inventory WHERE account_id=? AND item_id IN ("+marks+")", params):
+                quantities[row["item_id"]] = int(row["quantity"])
+            if any(containers[iid] for iid in chunk):
+                for row in self.conn.execute(
+                        "SELECT item_id,container,quantity FROM profession_storage WHERE account_id=? AND item_id IN ("+marks+")", params):
+                    iid = row["item_id"]
+                    if containers[iid] and row["container"] == containers[iid]:
+                        quantities[iid] += int(row["quantity"])
+        return quantities
+
     def achievement_exists_v11709(self, account_id, achievement_id):
         return self.conn.execute("SELECT 1 FROM achievements WHERE account_id=? AND achievement_id=?", (account_id, achievement_id)).fetchone() is not None
 

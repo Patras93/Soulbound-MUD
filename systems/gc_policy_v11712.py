@@ -77,7 +77,10 @@ class GCPolicy:
         limit = self.full_age_limit if memory is not None and self.baseline is not None else MAX_FULL_AGE
         if age >= limit:
             return 2, 'age'
-        if idle and not self.idle_collected and age >= IDLE_FULL_AGE and (self.debt or count >= self.young_threshold):
+        idle_age = IDLE_FULL_AGE
+        if memory is not None and self.baseline is not None and limit > MAX_FULL_AGE:
+            idle_age = max(idle_age, limit / 2)
+        if idle and not self.idle_collected and age >= idle_age and (self.debt or count >= self.young_threshold):
             return 2, 'idle'
         if count >= self.young_threshold or (count > 0 and now - self.last_young >= 30):
             return (1, 'middle') if self.young_runs >= self.middle_every else (0, 'young')
@@ -128,7 +131,7 @@ async def manage_gc(server):
         memory = read_memory()
         policy = GCPolicy(monotonic(), memory, thresholds)
         next_sample = 0.0
-        print('[GC POLICY v11713] kolekcje mlode aktywne; pelne preferowane bez sesji; limit adaptacyjny 90-360 min, bez pomiaru 90 min, prog wzrostu pamieci 128 MiB', flush=True)
+        print('[GC POLICY v11715] kolekcje mlode aktywne; po zerowym odzysku bezczynne pelne GC najwczesniej po polowie limitu 180-360 min; bez pomiaru 90 min; prog wzrostu pamieci 128 MiB', flush=True)
         while True:
             await asyncio.sleep(0.5)
             now = monotonic()

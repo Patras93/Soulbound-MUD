@@ -3,6 +3,7 @@
 
 # v0.44.0: explicit dependencies; no compatibility-global injection.
 import asyncio
+from core.perf_diagnostics_v11320 import intentional_sleep
 import random
 import time
 from core.bootstrap_economy_professions import tool_tier, tool_tier_bonus_chance, tool_tier_name, v0250_gather_hotspot
@@ -152,7 +153,7 @@ class SessionGatheringActionsMixin:
             ready, remaining = self.profession_ready()
             if not ready:
                 if from_auto:
-                    await asyncio.sleep(max(0.05, float(remaining)))
+                    await intentional_sleep(max(0.05, float(remaining)))
                     ready, remaining = self.profession_ready()
                     if not ready:
                         return
@@ -170,7 +171,7 @@ class SessionGatheringActionsMixin:
                 f"Zarzucasz Wędkę. Czas połowu: "
                 f"{action_seconds} sekund."
             )
-            await asyncio.sleep(action_seconds)
+            await intentional_sleep(action_seconds)
 
             habitat = self.fishing_habitat()
             base_item_id = self.fishing_loot(
@@ -395,7 +396,7 @@ class SessionGatheringActionsMixin:
             ready, remaining = self.profession_ready()
             if not ready:
                 if from_auto:
-                    await asyncio.sleep(max(0.05, float(remaining)))
+                    await intentional_sleep(max(0.05, float(remaining)))
                     ready, remaining = self.profession_ready()
                     if not ready:
                         return
@@ -413,7 +414,7 @@ class SessionGatheringActionsMixin:
                 f"Rozpoczynasz wydobycie Kilofem. "
                 f"Czas wydobycia: {action_seconds} sekund."
             )
-            await asyncio.sleep(action_seconds)
+            await intentional_sleep(action_seconds)
 
             gather_feature = self.current_infinite_gather_feature("mining")
             item_id = self.mining_loot(
@@ -674,7 +675,7 @@ class SessionGatheringActionsMixin:
             ready, remaining = self.profession_ready()
             if not ready:
                 if from_auto:
-                    await asyncio.sleep(max(0.05, float(remaining)))
+                    await intentional_sleep(max(0.05, float(remaining)))
                     ready, remaining = self.profession_ready()
                     if not ready:
                         return
@@ -692,7 +693,7 @@ class SessionGatheringActionsMixin:
                 f"Rozpoczynasz cięcie Piłą. "
                 f"Czas cięcia: {action_seconds} sekund."
             )
-            await asyncio.sleep(action_seconds)
+            await intentional_sleep(action_seconds)
 
             base_item_id = self.woodcutting_loot(
                 tool_level, self.character.room_id
@@ -823,7 +824,7 @@ class SessionGatheringActionsMixin:
             ready, remaining = self.profession_ready()
             if not ready:
                 if from_auto:
-                    await asyncio.sleep(max(0.05, float(remaining)))
+                    await intentional_sleep(max(0.05, float(remaining)))
                     ready, remaining = self.profession_ready()
                     if not ready:
                         return
@@ -841,7 +842,7 @@ class SessionGatheringActionsMixin:
                 f"Rozpoczynasz zbiór Sierpem Zielarskim. "
                 f"Czas zbioru: {action_seconds} sekund."
             )
-            await asyncio.sleep(action_seconds)
+            await intentional_sleep(action_seconds)
 
             if self.character.room_id == "herbalist_hut":
                 await self.send("Zbiór przerwany: w Chacie Zielarki nie zbiera się ziół.")
