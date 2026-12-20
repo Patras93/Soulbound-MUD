@@ -221,6 +221,62 @@ def main():
                 hp,damage=fixed_floors(tpl[STAGE_KEY],adaptive_combat_rank_v11330(tpl))
                 assert tpl['max_hp']>=hp and tpl['damage']>=damage
             print(f'LIVE STATIC THREAT v11714: {len(fixed)}/{len(group)} fixed mobs; stage {max(t[STAGE_KEY] for t in fixed)} PASS',flush=True)
+            # Actual lazy-generated boss chambers, not just a synthetic formula.
+            from systems.authored_threat_v11714 import BALANCED_KEY, static_ceiling, excluded
+            from systems.adaptive_combat import adaptive_encounter_stage_v2325
+            from systems.dungeons_regions import (crypt_floor_id, mythic_crypt_floor_id,
+                                                  astral_floor_id, mythic_astral_floor_id,
+                                                  giant_fortress_floor_id)
+            from world.magitek_infinite import magitek_floor_id
+
+            def check_balanced_room(room):
+                assert instance.world.ensure_runtime_room(room), room
+                lazy.wake(room)
+                group = [m for m in instance.world.mobs.values() if m.room_id == room]
+                assert group, room
+                for m in group:
+                    t = MOB_TEMPLATES[m.template_id]
+                    if excluded(t): continue
+                    stage = t.get(BALANCED_KEY)
+                    assert stage is not None, (room,m.template_id)
+                    rank = adaptive_combat_rank_v11330(t)
+                    lo = fixed_floors(stage,rank)
+                    hi = static_ceiling(stage,rank)
+                    assert lo[0] <= t['max_hp'] <= hi[0] and lo[1] <= t['damage'] <= hi[1], (room,m.template_id)
+                    assert t['max_hp'] == t['base_max_hp'] == m.hp, (room,m.template_id)
+                return group
+
+            bosses = []
+            for floor in (510,520,530):
+                # Creating the entry room registers all chambers for this floor.
+                instance.world.ensure_runtime_room(crypt_floor_id(floor))
+                boss_id = f'crypt_boss_{floor}'
+                rooms = [r for r,mids in lazy.initial.items() if boss_id in mids]
+                rooms += [r for r,rows in lazy.pending.items() if boss_id in rows.values() and r not in rooms]
+                assert len(rooms) == 1, (boss_id,rooms)
+                group = check_balanced_room(rooms[0])
+                boss = next(m for m in group if MOB_TEMPLATES[m.template_id].get('crypt_boss'))
+                boss_tpl = MOB_TEMPLATES[boss.template_id]
+                assert boss_tpl.get('crypt_floor') == floor and boss_tpl[BALANCED_KEY] == 79+floor
+                bosses.append((boss,boss_tpl['max_hp'],boss_tpl['damage']))
+            boss,hp,damage = bosses[1]
+            boss_tpl = MOB_TEMPLATES[boss.template_id]
+            assert boss_tpl['name'].endswith('Mordrarintor') and boss_tpl['boss_mechanic'] == 'abyss_queen'
+            assert boss_tpl[STAGE_KEY] == 540 and adaptive_encounter_stage_v2325(boss_tpl) == 599
+            assert (hp,damage) == (11481632,222456), (hp,damage)
+            assert bosses[0][1] < hp < bosses[2][1] and bosses[0][2] < damage < bosses[2][2]
+            # Respawn through the real refresh path; no kill payout or live DB.
+            boss.alive = False
+            boss.hp = 0
+            boss.respawn_at = 0
+            instance.world.refresh(force=True)
+            assert boss.alive and boss.hp == hp and MOB_TEMPLATES[boss.template_id]['damage'] == damage
+            for floor_id in (crypt_floor_id,mythic_crypt_floor_id,astral_floor_id,
+                             mythic_astral_floor_id,giant_fortress_floor_id,magitek_floor_id):
+                check_balanced_room(floor_id(520))
+            # Beyond the historical 800 cap, both HP and damage still grow.
+            check_balanced_room(crypt_floor_id(1000))
+            print(f'LIVE STATIC BALANCE v11716: Mordrarintor {hp} HP / {damage} ATK; neighbours, respawn, six dungeon families PASS',flush=True)
             tables={row[0] for row in instance.db.conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             required={'v110_event_progress','v110_event_death_receipts',
@@ -318,6 +374,10 @@ def main():
             if instance is not None:
                 instance.db.conn.close()
             server._BOOT_SOCKET.close()
+        # Reuse the already loaded real catalogue; keep the private USE SQL
+        # fixture mandatory without bootstrapping a second heavyweight world.
+        from validation.current_use_latency_v11716_regression import run as use_latency_test
+        assert use_latency_test() == 22
         print('CURRENT-ONLY RUNTIME PASS: 38 klas, 38 ras, 15157 questow (15136 + 21 sezonowych), '
               '5 tabel SQLite, 8 narzędzi/8 wyrobów, 38 pul zadań gildyjnych, 38 unikalnych profili EQ; '
               f'{round(time.monotonic()-t,2)} sek. 127.0.0.1 tylko test',flush=True)

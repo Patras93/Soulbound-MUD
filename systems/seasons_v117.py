@@ -218,8 +218,8 @@ def scale_template(source,level,rank):
     """
     from core import balance_math as bm
     level=max(1,int(level));base=min(level,800);out=deepcopy(source)
-    from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY
-    out.pop(FIXED_KEY,None);out.pop(STAGE_KEY,None)
+    from systems.authored_threat_v11714 import FIXED_KEY, STAGE_KEY, BALANCED_KEY
+    out.pop(FIXED_KEY,None);out.pop(STAGE_KEY,None);out.pop(BALANCED_KEY,None)
     bm.runtime_mob_balance('v117_auto',out,base,rank)
     # Integer arithmetic avoids float overflow in uncapped worlds.
     cap=9_000_000_000_000_000_000

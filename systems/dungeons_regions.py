@@ -103,7 +103,7 @@ CRYPT_BOSS_MECHANIC_TEXT = {
     90: "Poniżej połowy HP Król Kości wpada w furię i zadaje 50 procent więcej obrażeń.",
     100: "Poniżej połowy HP Władca Stu Pięter wzmacnia się; co trzeci kontratak używa Załamania Duszy.",
     110: "Co trzeci kontratak: Rozdarcie Duszy, magiczne obrażenia częściowo omijające obronę.",
-    120: "Co czwarty kontratak: Drenaż Otchłani, magiczne obrażenia leczące Królową.",
+    120: "Co czwarty kontratak: Drenaż Otchłani, magiczne obrażenia leczące bossa.",
     130: "Co trzecie trafienie gracza rozbija się o Żelazne Kości i zostaje mocno zredukowane.",
     140: "Co trzeci kontratak: Czarny Płomień, silny atak magiczny ignorujący połowę obrony.",
     150: "Co czwarty kontratak: Bezdenne Echo, jedna bardzo silna odpowiedź bossa.",

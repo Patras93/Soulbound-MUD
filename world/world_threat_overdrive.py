@@ -202,7 +202,13 @@ def _v0384_rebind_spawned_mob(world, mob):
         return mob
     new_id = world._terrain_scaled_template_v0362(room_id, old_id)
     if new_id != old_id and new_id in MOB_TEMPLATES:
-        v0190_apply_combat_template(MOB_TEMPLATES[new_id])
+        if hasattr(world, 'lazy_rooms_v11702'):
+            # The event's room-specific clone must pass the same final live
+            # envelope as a direct spawn; the legacy refresh alone can
+            # reintroduce overdrive HP after the original event was balanced.
+            world._live_spawn_balance_v11714(room_id, new_id, restore=True)
+        else:
+            v0190_apply_combat_template(MOB_TEMPLATES[new_id])
         mob.template_id = new_id
         mob.hp = int(MOB_TEMPLATES[new_id].get("max_hp", getattr(mob, "hp", 1)) or 1)
     return mob

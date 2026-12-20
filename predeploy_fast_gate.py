@@ -193,6 +193,11 @@ def run():
     assert threat_test() == 996
     from validation.current_profession_latency_v11715_regression import run as profession_latency_test
     assert profession_latency_test() == 41
+    from validation.current_static_balance_v11716_regression import run as static_balance_test
+    assert static_balance_test() == 2355
+    from validation.v2007_consider_region_import import run_regression as consider_region_test
+    assert consider_region_test() == 74
+    print('KONTROLA WSTEPNA: CONSIDER - REGIONY 74/74 PASS',flush=True)
     print('KONTROLA WSTEPNA: historyczna wydajnosc helperow i cache wedrowek PASS; najemnicy w nowej grze nieaktywni',flush=True)
     print('KONTROLA WSTEPNA: globalny balans realnej sily drużyny 1-6 graczy PASS', flush=True)
     print('KONTROLA WSTEPNA: trudnosc calego swiata i 1-6 graczy PASS', flush=True)

@@ -163,8 +163,8 @@ class SessionCombatDamageMixin:
                 # underlevelled hunting grounds across the entire world.
                 from systems.adaptive_switch_v102006 import enabled, reset_mob
                 if not enabled():
-                    from systems.authored_threat_v11714 import FIXED_KEY
-                    if template.get(FIXED_KEY):
+                    from systems.authored_threat_v11714 import is_fixed_encounter
+                    if is_fixed_encounter(template):
                         # The new fixed encounter must not change HP when a
                         # stronger player/party enters or a skill is learned.
                         if getattr(mob, 'adaptive_max_hp_v11330', 0):
@@ -791,8 +791,8 @@ class SessionCombatDamageMixin:
                     if adaptive["already_scaled"]
                     else "prognoza przed rozpoczęciem walki"
                 )
-                from systems.authored_threat_v11714 import FIXED_KEY
-                policy_label = "Stałe parametry etapu (bez skalowania do graczy)" if template.get(FIXED_KEY) and not enabled() else f"Adaptive Combat, {adaptive_state}"
+                from systems.authored_threat_v11714 import is_fixed_encounter
+                policy_label = "Stałe parametry etapu (bez skalowania do graczy)" if is_fixed_encounter(template) and not enabled() else f"Adaptive Combat, {adaptive_state}"
                 await self.send(
                     f"{policy_label}: HP "
                     f"{adaptive['current_hp']} z {adaptive['max_hp']}; "
@@ -829,7 +829,7 @@ class SessionCombatDamageMixin:
                     "Drop chance i unikalne dropy nie są przez ten mnożnik zwiększane."
                 )
 
-                if template.get(FIXED_KEY):
+                if is_fixed_encounter(template):
                     await self.send("Prognoza zwykłych akcji nie uwzględnia leczenia, skilli, V-MAX ani ataków całej grupy potworów.")
                 elite_text = template.get(
                     "elite_affix_text"
