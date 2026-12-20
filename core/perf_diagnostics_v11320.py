@@ -152,13 +152,21 @@ def equipment_read_snapshot(method):
         previous = getattr(actor, '_read_only_equipment_cache_v1262', None)
         if previous is not None:
             return method(actor, *args, **kwargs)
-        had_attribute = '_read_only_equipment_cache_v1262' in actor.__dict__
-        actor._read_only_equipment_cache_v1262 = {}
-        try:
-            return method(actor, *args, **kwargs)
-        finally:
-            if had_attribute:
-                actor._read_only_equipment_cache_v1262 = previous
-            else:
-                actor.__dict__.pop('_read_only_equipment_cache_v1262', None)
+        # Extend the existing derived-stat snapshot with the SQLite/physical
+        # EQ ledger scope. Only synchronous calculation code may use this.
+        from systems.hotpaths_v11709 import stats_scope
+        with stats_scope(actor):
+            if getattr(actor, '_read_only_equipment_cache_v1262', None) is not None:
+                return method(actor, *args, **kwargs)
+            # Isolated fixtures without a real SQLite connection retain the
+            # original lightweight snapshot behavior.
+            had_attribute = '_read_only_equipment_cache_v1262' in actor.__dict__
+            actor._read_only_equipment_cache_v1262 = {}
+            try:
+                return method(actor, *args, **kwargs)
+            finally:
+                if had_attribute:
+                    actor._read_only_equipment_cache_v1262 = previous
+                else:
+                    actor.__dict__.pop('_read_only_equipment_cache_v1262', None)
     return calculate

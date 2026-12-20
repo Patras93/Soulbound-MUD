@@ -12,6 +12,7 @@ import asyncio
 import copy
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from data.mobs import MOB_TEMPLATES
 from data.rooms import ROOMS
@@ -103,6 +104,8 @@ def run_regression():
         checks += 1
         assert any('Adaptive Combat' in m for m in msgs), msgs
         checks += 1
+        assert not any(m.startswith('Prognoza zwykłych akcji') for m in msgs), msgs
+        checks += 1
         # In a higher-level area, NVDA must speak the danger warning.
         assert any('UWAGA: przeciwnik ma zalecany etap' in m for m in msgs) == (expected_stage >= 30), msgs
         checks += 1
@@ -120,6 +123,41 @@ def run_regression():
     checks += 1
     assert msgs[-1].startswith('Consider jest tylko oceną'), msgs[-1]
     checks += 1
+
+    # v117.00.16: exercise the WHOLE production command, including the final
+    # caveat. The old v11714 flag and the new balance-stage-only flag must use
+    # the same predicate. No global imports are injected into the extracted AST.
+    from systems.authored_threat_v11714 import apply_live_balance, FIXED_KEY, BALANCED_KEY
+    from systems import adaptive_switch_v102006 as switch
+    legacy = dict(mob_before, generator_level=1240, max_hp=2827200, damage=169632,
+                  **{FIXED_KEY: True})
+    boss = apply_live_balance(dict(name='Mordrarintor (test)', crypt_floor=520,
+                 crypt_boss=True, generator_level=599, damage_type='magic',
+                 max_hp=1407251148, damage=321323, boss_mechanic='abyss_queen'))
+    early = apply_live_balance(dict(name='Krypta (test)', crypt_floor=1,
+                 max_hp=1000000, damage=1000))
+    assert boss[FIXED_KEY] and boss[BALANCED_KEY] == 599
+    checks += 1
+    assert FIXED_KEY not in early and early[BALANCED_KEY] == 80
+    checks += 1
+    separate = dict(boss, uoss_superboss=True)
+    for template, fixed in ((legacy, True),(boss, True),(early, True),(separate, False)):
+        for adaptive_enabled in (False, True):
+            with patch.dict(MOB_TEMPLATES, {'consider_v11716_fixture': template}), patch.object(switch, '_ENABLED', adaptive_enabled):
+                before = copy.deepcopy(template)
+                msgs = asyncio.run(_exercise(cls, 'goblin_camp', '', 'consider_v11716_fixture'))
+                assert any(m.startswith('Stałe parametry etapu') for m in msgs) == (fixed and not adaptive_enabled), msgs
+                checks += 1
+                assert any(m.startswith('Adaptive Combat,') for m in msgs) == (not fixed or adaptive_enabled), msgs
+                checks += 1
+                assert any(m.startswith('Prognoza zwykłych akcji') for m in msgs) == fixed, msgs
+                checks += 1
+                assert any(m.startswith('EXP przy obecnej sile postaci') for m in msgs), msgs
+                checks += 1
+                assert msgs[-1].startswith('Consider jest tylko oceną'), msgs[-1]
+                checks += 1
+                assert template == before, 'CONSIDER zmienil szablon'
+                checks += 1
 
     # Missing target returns early, still without an exception or starting a fight.
     msgs = asyncio.run(_exercise(cls, 'goblin_camp', 'nieistniejacy-potwor'))

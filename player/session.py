@@ -573,31 +573,73 @@ class Session(
             return
         return await super().show_guide_destinations(category)
 
+    # Scope only individual synchronous calculations; no cached equipment
+    # across commands, mutations or network awaits.
+    @equipment_read_snapshot
     def max_hp(self):
-        """Single-call snapshot removes duplicate EQ/SQLite lookups.
+        return super().max_hp()
 
-        Do not hold the cache across await, combat actions or separate calls:
-        upgrading/removing equipment must take effect on the very next call.
-        """
-        key = '_read_only_equipment_cache_v1262'
-        if key in self.__dict__:
-            return super().max_hp()
-        self.__dict__[key] = {}
-        try:
-            return super().max_hp()
-        finally:
-            self.__dict__.pop(key, None)
-
+    @equipment_read_snapshot
     def max_mana(self):
-        """Use a fresh read-only equipment snapshot for this calculation only."""
-        key = '_read_only_equipment_cache_v1262'
-        if key in self.__dict__:
-            return super().max_mana()
-        self.__dict__[key] = {}
-        try:
-            return super().max_mana()
-        finally:
-            self.__dict__.pop(key, None)
+        return super().max_mana()
+
+    @equipment_read_snapshot
+    def equipment_bonus_totals(self):
+        return super().equipment_bonus_totals()
+
+    @equipment_read_snapshot
+    def equipment_flat_power_totals_v11187(self):
+        return super().equipment_flat_power_totals_v11187()
+
+    @equipment_read_snapshot
+    def equipment_property_totals(self):
+        return super().equipment_property_totals()
+
+    @equipment_read_snapshot
+    def defense(self):
+        return super().defense()
+
+    @equipment_read_snapshot
+    def magic_defense(self):
+        return super().magic_defense()
+
+    @equipment_read_snapshot
+    def dodge_chance(self):
+        return super().dodge_chance()
+
+    @equipment_read_snapshot
+    def healing_power_v1125(self):
+        return super().healing_power_v1125()
+
+    @equipment_read_snapshot
+    def total_set_hp_mana_multiplier(self):
+        return super().total_set_hp_mana_multiplier()
+
+    @equipment_read_snapshot
+    def total_set_damage_multiplier(self):
+        return super().total_set_damage_multiplier()
+
+    @equipment_read_snapshot
+    def total_set_defense_multiplier(self):
+        return super().total_set_defense_multiplier()
+
+    @equipment_read_snapshot
+    def healing_skill_amount_v11196(self, skill, target, skill_power):
+        return super().healing_skill_amount_v11196(skill, target, skill_power)
+
+    @equipment_read_snapshot
+    def offensive_skill_core_stat_power_v11188(self, skill):
+        return super().offensive_skill_core_stat_power_v11188(skill)
+
+    async def use_item(self, query):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('use_item'):
+            return await super().use_item(query)
+
+    async def use_class_skill(self, raw):
+        from core.perf_diagnostics_v11320 import performance_phase
+        with performance_phase('use_skill'):
+            return await super().use_class_skill(raw)
 
     async def move(self, direction, preserve_auto_mining=False):
         """Measure manual and guide steps without changing travel permission."""
