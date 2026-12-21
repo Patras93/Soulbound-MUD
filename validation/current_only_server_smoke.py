@@ -277,6 +277,8 @@ def main():
             # Beyond the historical 800 cap, both HP and damage still grow.
             check_balanced_room(crypt_floor_id(1000))
             print(f'LIVE STATIC BALANCE v11716: Mordrarintor {hp} HP / {damage} ATK; neighbours, respawn, six dungeon families PASS',flush=True)
+            from validation.current_world_balance_v11717_regression import audit_runtime
+            audit_runtime(instance)
             tables={row[0] for row in instance.db.conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             required={'v110_event_progress','v110_event_death_receipts',

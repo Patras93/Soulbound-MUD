@@ -5,6 +5,7 @@ Keep the critical roll and speed hit series in ONE implementation. Other
 realtime layers (queue, AI, support, effects, loot, EXP) are not replayed.
 """
 import random
+from systems.gameplay_balance_v11718 import bounded_restore, WEAPON_RECOVERY_PERCENT
 from core.progression_resources import soul_weapon_mastery_bonuses
 from core.progression_600 import soul_weapon_trait_totals_v11193
 from systems.soul_ancients_v1330 import weapon_resonance_percent
@@ -94,7 +95,7 @@ def weapon_after_hit(actor, mob, damage, traits, mastery, *, disabled=False):
     hp=int(getattr(actor,'current_hp',0) or 0)
     heal=0
     if life>0 and hp<maxhp and not superboss_healing_blocked_v11179(actor):
-        heal=min(maxhp-hp,max(1,int(round(damage*life/100.0))))
+        heal=min(maxhp-hp,bounded_restore(maxhp,max(1,int(round(damage*life/100.0))),WEAPON_RECOVERY_PERCENT))
         if heal>0:
             actor.current_hp+=heal
             actor._recap52_heal=int(getattr(actor,'_recap52_heal',0) or 0)+heal
@@ -105,6 +106,6 @@ def weapon_after_hit(actor, mob, damage, traits, mastery, *, disabled=False):
     mana=int(getattr(actor,'current_mana',0) or 0)
     mp=0
     if mp_pct>0 and mana<maxmp:
-        mp=min(maxmp-mana,max(1,int(round(damage*mp_pct/100.0))))
+        mp=min(maxmp-mana,bounded_restore(maxmp,max(1,int(round(damage*mp_pct/100.0))),WEAPON_RECOVERY_PERCENT))
         if mp>0:actor.current_mana+=mp
     return echo,heal,mp

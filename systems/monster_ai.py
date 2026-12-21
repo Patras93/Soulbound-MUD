@@ -160,8 +160,14 @@ def monster_ai_execute_v1160(world, mob, template, plan, now=None):
     text = perform_reaction(mob, template, plan, now)
     if kind == "heal" and target.alive:
         cap = _max_hp(target, target_template)
-        amount = min(max(0, cap - target.hp), max(1, (cap * 18) // 100))
+        from systems.authored_threat_v11714 import is_fixed_encounter
+        fixed = is_fixed_encounter(target_template)
+        # Multiple support mobs must not refill one target in the same window.
+        allowed = not fixed or now >= float(getattr(target, 'fixed_support_healed_until_v11717', 0) or 0)
+        amount = min(max(0, cap - target.hp), max(1, (cap * (8 if fixed else 18)) // 100)) if allowed else 0
         if amount:
+            if fixed:
+                target.fixed_support_healed_until_v11717 = now + SUPPORT_COOLDOWN
             target.hp += amount
             text = f"{name} rzuca Uzdrowienie: {target_name} odzyskuje {amount} HP."
     elif kind == "guard" and target.alive:
@@ -189,6 +195,11 @@ def monster_ai_execute_v1160(world, mob, template, plan, now=None):
 def monster_ai_lifesteal_v1160(mob, template, damage, now=None):
     """Only real landed damage feeds vampiric heal; once per mob round."""
     if str(template.get("elite_affix") or "") != "vampiric" or not mob.alive or damage <= 0:
+        return 0
+    from systems.authored_threat_v11714 import is_fixed_encounter
+    if is_fixed_encounter(template):
+        # The authoritative counterattack already paid the fixed 25% drain.
+        # Avoid a second payment from the same hit.
         return 0
     turn = int(getattr(mob, "combat_turn", 0) or 0)
     if int(getattr(mob, "monster_ai_lifesteal_turn_v1160", -1)) == turn:

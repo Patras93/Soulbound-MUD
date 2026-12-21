@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 import time
+from systems.gameplay_balance_v11718 import bounded_restore, RUNIC_RECOVERY_PERCENT
 
 WARD_KEY = 'v107_magitek_ward'
 RUNIC_KEY = 'v107_magitek_runicweapon'
@@ -345,7 +346,7 @@ def install_runic_adapter(skill_learning_mixin):
                                          chance=chance, wisdom=wisdom,
                                          willpower=willpower, weapon_power=weapon_power)
         if success:
-            gained = min(max(0, self.max_mana() - self.current_mana), mp)
+            gained = min(max(0, self.max_mana() - self.current_mana), bounded_restore(self.max_mana(), mp, RUNIC_RECOVERY_PERCENT))
             self.current_mana += gained
             await self.send(f'Runic przechwytuje magię. Odzyskano {gained} MP.')
             return True

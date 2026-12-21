@@ -11,6 +11,7 @@ from core.perf_diagnostics_v11320 import equipment_read_snapshot
 import time
 
 from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
+from systems.gameplay_balance_v11718 import bounded_restore, bounded_skill_heal, REGEN_PULSE_PERCENT, DRAIN_RECOVERY_PERCENT
 from systems.party_synergies import (
     party_synergy_damage_multiplier_v11338,
     party_synergy_healing_multiplier_v11338,
@@ -169,7 +170,7 @@ class SessionCombatSkillsMixin:
         """Canonical class-heal amount from INT + WILL + Skill Level + EQ.
 
     Authored percentage heals preserve their identity, but their potency is
-    multiplied by the uncapped INT+WILL healing build. Source abilities
+    multiplied by the INT+WILL healing build, then bounded per cast. Source abilities
     without an authored percentage use the same canonical INT+WILL core.
     """
         racial = float(self.character.racial_healing_multiplier())
@@ -188,12 +189,12 @@ class SessionCombatSkillsMixin:
 
         authored_pct = skill.get("heal_pct")
         if authored_pct is not None:
-            return max(1, int(round(target.max_hp() * max(0.0, float(authored_pct)) * total_mult)))
+            return bounded_skill_heal(skill, target.max_hp(), max(1, int(round(target.max_hp() * max(0.0, float(authored_pct)) * total_mult))))
 
         # Flat heals use the same canonical support power as percentage heals:
         # INT + WILL from character progression and all equipped stat bonuses.
         stat_core = max(1, int(self.healing_power_v1125()))
-        return max(1, int(round(stat_core * total_mult)))
+        return bounded_skill_heal(skill, target.max_hp(), max(1, int(round(stat_core * total_mult))))
 
     def regen_duration_seconds_v11196(self, skill_level):
         """Soulbound adaptation for source-defined 'short period' Regen duration.
@@ -337,7 +338,7 @@ class SessionCombatSkillsMixin:
             return 0
         if superboss_healing_blocked_v11179(self):
             return 0
-        amount=max(due)
+        amount=bounded_restore(self.max_hp(), max(due), REGEN_PULSE_PERCENT)
         actual=min(max(0,self.max_hp()-self.current_hp),amount)
         if actual<=0:
             return 0
@@ -1432,6 +1433,7 @@ class SessionCombatSkillsMixin:
                                         )
                                     )),
                                 )
+                            amount=bounded_skill_heal(skill,target.max_hp(),amount,group=False,support=support_effect)
                             before=target.current_hp
                             target.current_hp=min(
                                 target.max_hp(),target.current_hp+amount
@@ -1499,6 +1501,7 @@ class SessionCombatSkillsMixin:
                                             )
                                         )),
                                     )
+                                amount=bounded_skill_heal(skill,sess.max_hp(),amount,group=len(recipients)>1,support=support_effect)
                                 before=sess.current_hp
                                 sess.current_hp=min(
                                     sess.max_hp(),sess.current_hp+amount
@@ -2831,8 +2834,8 @@ class SessionCombatSkillsMixin:
                         )
                     # Drain nadal skaluje się z obrażeniami, ale pojedynczy cast nie
                     # może przywrócić więcej niż 25% maksymalnego HP.
-                    drain_cap = max(1, int(round(self.max_hp() * 0.25)))
-                    heal = min(requested_heal, drain_cap)
+                    heal = (0 if superboss_healing_blocked_v11179(self) else
+                            bounded_restore(self.max_hp(), requested_heal, DRAIN_RECOVERY_PERCENT))
                     before = self.current_hp
                     self.current_hp = min(self.max_hp(), self.current_hp + heal)
                     actual = self.current_hp - before

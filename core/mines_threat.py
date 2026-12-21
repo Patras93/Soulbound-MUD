@@ -1126,9 +1126,13 @@ def v0866_mob_progression_power(template):
     from core.progression_600 import CHARACTER_MAX_LEVEL  # canonical current dependency
     from core.runtime_rules import get_rule as _current_rule
     v0190_apply_combat_template = _current_rule('v0190_apply_combat_template')
+    from systems.authored_threat_v11714 import restored_depth_stage
+    depth_stage = restored_depth_stage(template)
     level = template.get("generator_level")
     if level is not None:
-        return max(1, min(CHARACTER_MAX_LEVEL, int(level)))
+        return max(1, min(CHARACTER_MAX_LEVEL, max(int(level), depth_stage)))
+    if depth_stage:
+        return max(1, min(CHARACTER_MAX_LEVEL, depth_stage))
     explicit = v0866_template_explicit_floor_power(template)
     if explicit is not None:
         return explicit

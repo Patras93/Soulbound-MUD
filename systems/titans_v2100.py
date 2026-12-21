@@ -122,6 +122,11 @@ def _build_chamber(world, rooms, templates, family, floor, kind, source):
     if kind == 'titan':
         slug, name, element, *_ = titan_for_floor(floor)
         stage = min(800, 300 + floor * 2)
+        from systems.adaptive_combat import adaptive_encounter_stage_v2325
+        authored_stage = max(300 + floor * 2,
+                             adaptive_encounter_stage_v2325(rooms.get(source, {})))
+        restored = ({'v2100_titan_stage_v11717':authored_stage}
+                    if authored_stage > 800 else {})
         depth = 1 + floor / 100.0
         boss_id = f'v2100_titan_{family}_{floor}_boss'
         cm.catalog_assign({
@@ -131,7 +136,7 @@ def _build_chamber(world, rooms, templates, family, floor, kind, source):
                    'Wpisz tytani info, tytani obrona w walce; POŁUDNIE lub WYJSCIE prowadzi na to samo piętro.',
             'exits':{'south':source}, 'recommended_mastery':stage,
             'procedural_dynamic':True,'generated_on_demand':True,
-            'v2100_chamber':True, 'v2100_floor':floor,
+            'v2100_chamber':True, 'v2100_floor':floor, **restored,
         },'ROOMS',rooms,(room_id,))
         cm.catalog_assign({
             'name':name, 'max_hp':int((950_000 + stage * 3800) * depth),
@@ -147,7 +152,7 @@ def _build_chamber(world, rooms, templates, family, floor, kind, source):
             'gold':0,'mithril':0,
             'drops':{'soul_shard':1.0},
             'stationary_mob':True,'auto_aggro':False,
-            'v2100_titan':slug,'v2100_floor':floor,'v2100_family':family,
+            'v2100_titan':slug,'v2100_floor':floor,'v2100_family':family, **restored,
             'quest_target':boss_id,
         },'MOB_TEMPLATES',templates,(boss_id,))
         world._generatorize_runtime_room(room_id)

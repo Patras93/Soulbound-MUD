@@ -167,6 +167,12 @@ def infinite_equipment_power_multiplier(rank, grade="r"):
     return 1.0 + 0.035 * (rank ** 0.82) + grade_bonus
 
 
+def infinite_equipment_percentage_multiplier(multiplier):
+    """Preserve early bonuses; soften excessive percentage growth at depth."""
+    multiplier = float(multiplier)
+    return multiplier if multiplier <= 2.0 else 2.0 + math.log(multiplier - 1.0)
+
+
 def infinite_coin_multiplier(template):
     """Post-600 coin continuation for sources whose base currency is capped.
 
@@ -344,7 +350,7 @@ def register_infinite_equipment_variant(
         )
     if isinstance(data.get("properties"), dict):
         data["properties"] = _scale_numeric_mapping(
-            data.get("properties"), multiplier, decimals=3
+            data.get("properties"), infinite_equipment_percentage_multiplier(multiplier), decimals=3
         )
 
     base_sockets = max(0, int(data.get("sockets", 0) or 0))

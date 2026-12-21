@@ -12,13 +12,13 @@ def reward_plan(day, master, character):
     variant = (day.toordinal() + master % 29) % 5
     if kind == 'daily':
         coin = 3500 + variant * 2600 + min(15000, level * 8)
-        exp = min(10**15, max(10000, needed // (14-variant)))
+        exp = max(1, needed * (4 + variant // 2) // 100) if needed else 0
     else:
         coin = 130000 + (day.day - 1) * 5500 + variant * 17000
-        exp = min(3 * 10**15, max(120000, needed // (4 if variant < 3 else 3)))
+        exp = max(1, needed * (12 + variant) // 100) if needed else 0
         if day.day in (6, 24):
             coin *= 2
-            exp = min(3 * 10**15, exp * 2)
+            exp *= 2
     return dict(kind=kind, silver=int(coin), exp=int(exp), variant=variant)
 
 
@@ -33,7 +33,7 @@ def _daily_growth_amount(needed, kind, *, stats=False):
         return 0
     percent = 3 if kind == 'advent' else 1
     value = max(1, needed * percent // (800 if stats else 100))
-    return min(1_000_000, value)
+    return value
 
 
 def award_daily_growth(session, kind):

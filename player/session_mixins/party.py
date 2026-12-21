@@ -3,6 +3,8 @@
 # -*- coding: utf-8 -*-
 """Party creation, protection, revive and assist."""
 # v0.45.0: explicit imports; no compatibility-runtime injection.
+from systems.gameplay_balance_v11718 import bounded_skill_heal, SINGLE_HEAL_PERCENT, GROUP_HEAL_PERCENT
+from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
 import asyncio
 import time
 from core.progression_resources import skill_power_multiplier
@@ -50,7 +52,7 @@ class SessionPartyMixin:
             injured = [
                 member for member in injured_members
                 if member and not member.closed and member.character and member.current_hp > 0
-                and member.current_hp < member.max_hp()
+                and member.current_hp < member.max_hp() and not superboss_healing_blocked_v11179(member)
             ]
             if not injured:
                 return None
@@ -80,7 +82,7 @@ class SessionPartyMixin:
                         * self.character.class_healing_multiplier()
                         * party_synergy_healing_multiplier_v11338(self),
                     )
-                    heal_pct = min(0.60, heal_pct * self.skill_buff_multiplier())
+                    heal_pct = min(GROUP_HEAL_PERCENT / 100, heal_pct * self.skill_buff_multiplier())
                     expected = 0
                     for target in injured:
                         amount = max(1, int(target.max_hp() * heal_pct))
@@ -95,7 +97,7 @@ class SessionPartyMixin:
                         * self.character.class_healing_multiplier()
                         * party_synergy_healing_multiplier_v11338(self),
                     )
-                    heal_pct = min(0.80, heal_pct * self.skill_buff_multiplier())
+                    heal_pct = min(SINGLE_HEAL_PERCENT / 100, heal_pct * self.skill_buff_multiplier())
                     amount = max(1, int(target.max_hp() * heal_pct))
                     expected = min(target.max_hp() - target.current_hp, amount)
                 if expected > 0:
@@ -134,13 +136,13 @@ class SessionPartyMixin:
                         member for member in self.server.party_sessions(
                             self.account_id, same_room=self.character.room_id
                         )
-                        if member.character and member.current_hp > 0
+                        if member.character and member.current_hp > 0 and not superboss_healing_blocked_v11179(member)
                     ]
                     total = 0
                     healed_count = 0
                     for target in recipients:
                         target_max = target.max_hp()
-                        amount = max(1, int(target_max * float(option["heal_pct"])))
+                        amount = bounded_skill_heal(skill, target_max, max(1, int(target_max * float(option["heal_pct"]))))
                         before = target.current_hp
                         target.current_hp = min(target_max, target.current_hp + amount)
                         actual = target.current_hp - before
@@ -159,14 +161,14 @@ class SessionPartyMixin:
                     )
                 else:
                     target = min(
-                        [m for m in injured_members if m.character and not m.closed and m.current_hp > 0 and m.current_hp < m.max_hp()],
+                        [m for m in injured_members if m.character and not m.closed and m.current_hp > 0 and m.current_hp < m.max_hp() and not superboss_healing_blocked_v11179(m)],
                         key=lambda x: (x.current_hp / max(1, x.max_hp()), x.current_hp),
                         default=None,
                     )
                     if target is None:
                         return False
                     target_max = target.max_hp()
-                    amount = max(1, int(target_max * float(option["heal_pct"])))
+                    amount = bounded_skill_heal(skill, target_max, max(1, int(target_max * float(option["heal_pct"]))))
                     before = target.current_hp
                     target.current_hp = min(target_max, target.current_hp + amount)
                     actual = target.current_hp - before

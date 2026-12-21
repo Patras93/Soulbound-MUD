@@ -106,7 +106,7 @@ def adaptive_encounter_stage_v2325(template, room=None):
     """
     if not isinstance(template, dict) or template.get("training_dummy"):
         return 0
-    from systems.authored_threat_v11714 import STAGE_KEY, BALANCED_KEY
+    from systems.authored_threat_v11714 import STAGE_KEY, BALANCED_KEY, restored_depth_stage
     candidates = [adaptive_dungeon_floor_v2325(template)]
     for key in (STAGE_KEY, BALANCED_KEY):
         if template.get(key):
@@ -116,7 +116,7 @@ def adaptive_encounter_stage_v2325(template, room=None):
             continue
         if data.get("training_dummy"):
             return 0
-        candidates.append(adaptive_dungeon_floor_v2325(data))
+        candidates.append(max(adaptive_dungeon_floor_v2325(data), restored_depth_stage(data)))
         for key in V2325_HIGH_AREA_STAGE_KEYS:
             try:
                 stage = int(data.get(key) or 0)
