@@ -1076,6 +1076,7 @@ class SessionSkillLearningMixin:
             return mult
 
     async def boss_attack_profile(self, mob, template):
+            from systems.authored_threat_v11714 import periodic_heal_amount, is_fixed_encounter
             mob.combat_turn += 1
             turn = mob.combat_turn
             mechanic = template.get("boss_mechanic")
@@ -1124,7 +1125,7 @@ class SessionSkillLearningMixin:
                 )
 
             elif mechanic == "necro_regen" and turn % 4 == 0:
-                heal = max(1, int(round(template["max_hp"] * 0.07)))
+                heal = periodic_heal_amount(template, 7)
                 before = mob.hp
                 mob.hp = min(template["max_hp"], mob.hp + heal)
                 actual = mob.hp - before
@@ -1210,7 +1211,7 @@ class SessionSkillLearningMixin:
 
             elif mechanic == "void_regen":
                 if turn % 4 == 0:
-                    heal = max(1, int(round(template["max_hp"] * 0.08)))
+                    heal = periodic_heal_amount(template, 8)
                     before = mob.hp
                     mob.hp = min(template["max_hp"], mob.hp + heal)
                     actual = mob.hp - before
@@ -1308,10 +1309,7 @@ class SessionSkillLearningMixin:
 
             elif mechanic == "astral_regen":
                 if turn % 4 == 0:
-                    heal = max(
-                        1,
-                        int(round(template["max_hp"] * 0.08))
-                    )
+                    heal = periodic_heal_amount(template, 8)
                     before = mob.hp
                     mob.hp = min(
                         template["max_hp"],
@@ -1434,14 +1432,11 @@ class SessionSkillLearningMixin:
             elite_affix = template.get("elite_affix")
             if elite_affix == "vampiric":
                 profile["drain_pct"] = max(
-                    profile["drain_pct"], 0.35
+                    profile["drain_pct"], 0.25 if is_fixed_encounter(template) else 0.35
                 )
             elif elite_affix == "regenerating":
                 if turn % 3 == 0:
-                    heal = max(
-                        1,
-                        int(round(template["max_hp"] * 0.04)),
-                    )
+                    heal = periodic_heal_amount(template, 4)
                     before = mob.hp
                     mob.hp = min(
                         template["max_hp"],
@@ -1753,6 +1748,7 @@ class SessionSkillLearningMixin:
                 "damage_type": str(damage_type or ""),
                 "damage": int(incoming),
             }
+            hp_lost = min(max(0, int(self.current_hp)), max(0, int(incoming)))
             self.current_hp -= incoming
             self._monster_magic_last_hit_v1151 = True
             self._recap52_taken=int(getattr(self,"_recap52_taken",0))+max(0,int(incoming))
@@ -1780,7 +1776,11 @@ class SessionSkillLearningMixin:
 
             drain_pct = float(profile.get("drain_pct", 0.0))
             if drain_pct > 0 and mob.alive:
-                heal = max(1, int(round(incoming * drain_pct)))
+                from systems.authored_threat_v11714 import is_fixed_encounter, fixed_lifesteal_amount
+                if is_fixed_encounter(template):
+                    heal = fixed_lifesteal_amount(template, hp_lost, drain_pct)
+                else:
+                    heal = max(1, int(round(incoming * drain_pct)))
                 before = mob.hp
                 mob.hp = min(template["max_hp"], mob.hp + heal)
                 actual = mob.hp - before

@@ -24,7 +24,7 @@ def material_factor(key):
     return 1.01 + (token % 15001) / 100000.0  # +1% to +16%
 
 
-def reward_xp_v1203(previous, required, level, content_level, *, tool=False, content_key=None):
+def reward_xp_v1203(previous, required, level, content_level, *, tool=False, content_key=None, continuous=False):
     """A meaningful fraction of a level for a *suitable* real material.
 
     Beyond 800: successful level-tagged actions continue to award XP;
@@ -38,7 +38,7 @@ def reward_xp_v1203(previous, required, level, content_level, *, tool=False, con
     stage=max(1,int(content_level or 1))
     # Level 800 keeps its authored milestone behaviour. Higher levels MUST
     # receive level-appropriate rewards, rather than silently stopping.
-    if skill==800:return old
+    if skill==800 and not continuous:return old
     needed=max(0,int(required or 0))
     if not needed:return old
     # No free high-tier rewards for trivial gathering. The maximum effective
@@ -58,7 +58,7 @@ def reward_xp_v1203(previous, required, level, content_level, *, tool=False, con
     return resource_rule_xp(max(old,target), content_key, tool=tool)
 
 
-def quest_reward_floor_v1203(previous, required, level, quest, *, tool=False):
+def quest_reward_floor_v1203(previous, required, level, quest, *, tool=False, continuous=False):
     """Extra master/quest award from actual effort and authentic quest tier.
 
     Repeatable paths are capped lower than one-time journeys; trivial quests
@@ -69,7 +69,7 @@ def quest_reward_floor_v1203(previous, required, level, quest, *, tool=False):
     if old==0 or not isinstance(quest,dict):
         return old
     level=max(1,int(level or 1))
-    if level==800:
+    if level==800 and not continuous:
         return old
     needed=max(0,int(required or 0))
     if not needed:return old

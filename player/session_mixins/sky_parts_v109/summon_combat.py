@@ -251,7 +251,8 @@ class SkySummonCombatV109Mixin:
             if row['summon_type'] in ('lifeoak','ancientoak'):
                 from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
                 if not superboss_healing_blocked_v11179(self):
-                    heal=min(max(0,owner_max_hp-self.current_hp),max(1,int(damage*.06)))
+                    from systems.gameplay_balance_v11718 import bounded_restore, SUMMON_RECOVERY_PERCENT
+                    heal=min(max(0,owner_max_hp-self.current_hp),bounded_restore(owner_max_hp,max(1,int(damage*.06)),SUMMON_RECOVERY_PERCENT))
                     self.current_hp+=heal
             target_name=str(MOB_TEMPLATES.get(mob.template_id, {}).get('name') or mob.template_id)
             msg=(f'{name} (przywołanie {getattr(self.character, "name", None) or "gracza"}, poziom {mastery}) '

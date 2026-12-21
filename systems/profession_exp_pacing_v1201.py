@@ -8,7 +8,7 @@ No changes to progression requirements, Multi Cap, SQLite or drop rates.
 from __future__ import annotations
 
 
-def improved_work_xp(existing, required_next, level, content_level, *, tool=False):
+def improved_work_xp(existing, required_next, level, content_level, *, tool=False, continuous=False):
     """Raise only underpaid awards; result is zero for actions with zero reward.
 
     Level-appropriate projects still take hundreds/thousands of actions on
@@ -23,7 +23,7 @@ def improved_work_xp(existing, required_next, level, content_level, *, tool=Fals
     minimum = original * (4 if tool else 2)
     # Preserve exact historical behavior at the authored milestone 800, but
     # never disable content-aware XP pacing for *higher* unlocked levels.
-    if content_level is None or level == 800:
+    if content_level is None or (level == 800 and not continuous):
         return minimum
     content = max(1, int(content_level or 1))
     # ~300-1900 meaningful profession actions / ~450-2200 tool actions.

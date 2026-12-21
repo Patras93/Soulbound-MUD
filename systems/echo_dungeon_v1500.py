@@ -90,6 +90,7 @@ def generate_echo_floor(floor, rooms, templates):
           'drops':{'soul_shard':.10, 'v1500_echo_fragment':min(.55,.06+floor/400)},
           'stationary_mob':True,'auto_aggro':False,
           'v1500_echo_mob':True,'quest_target':mob_id,
+          **({'v1500_echo_floor':floor} if 280 + floor * 4 > 800 else {}),
         }, 'MOB_TEMPLATES',templates,(mob_id,))
         spawn_rows.append((rids[index],mob_id))
     if boss_floor(floor):
@@ -109,6 +110,7 @@ def generate_echo_floor(floor, rooms, templates):
                    'v12812_legendary_seal':.75},
           'stationary_mob':True,'auto_aggro':False,
           'v1500_echo_boss':True,'quest_target':boss_id,
+          **({'v1500_echo_floor':floor} if 280 + floor * 4 > 800 else {}),
         },'MOB_TEMPLATES',templates,(boss_id,))
         spawn_rows.append((rids[-1], boss_id))
     return rids, spawn_rows

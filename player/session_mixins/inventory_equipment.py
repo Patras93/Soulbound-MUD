@@ -2239,6 +2239,7 @@ class SessionInventoryEquipmentMixin:
             return True
 
     async def use_item(self, query):
+            from systems.gameplay_balance_v11718 import bounded_restore, COMBAT_CONSUMABLE_PERCENT
             raw_query = str(query or "").strip()
             lowered = raw_query.lower()
 
@@ -2352,6 +2353,8 @@ class SessionInventoryEquipmentMixin:
                         ),
                         missing_hp,
                     )
+                    if self.combat_mob_key:
+                        healed = bounded_restore(max_hp, healed, COMBAT_CONSUMABLE_PERCENT)
                     self.current_hp += healed
 
                 if can_restore_mana:
@@ -2361,6 +2364,8 @@ class SessionInventoryEquipmentMixin:
                         ),
                         missing_mana,
                     )
+                    if self.combat_mob_key:
+                        restored_mana = bounded_restore(max_mana, restored_mana, COMBAT_CONSUMABLE_PERCENT)
                     self.current_mana += restored_mana
 
                 parts = []

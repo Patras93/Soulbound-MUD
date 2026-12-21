@@ -118,22 +118,22 @@ def grant_profession_progress(
         from systems.profession_exp_pacing_v1201 import improved_work_xp
         actual_prof_xp = improved_work_xp(
             actual_prof_xp, self.profession_xp_to_next(plevel, profession),
-            plevel, content_level, tool=False)
+            plevel, content_level, tool=False, continuous=True)
         if tool_progress:
             tool_xp = improved_work_xp(
                 tool_xp, self.tool_xp_to_next(tlevel_preview, tool_type),
-                tlevel_preview, content_level, tool=True)
+                tlevel_preview, content_level, tool=True, continuous=True)
 
         # v12.00.3: reward the actual material or recipe, NOT repetitive
         # weak-tier grinding. Do not touch zero-XP actions or old payouts.
         from systems.profession_xp_v1203 import reward_xp_v1203
         actual_prof_xp = reward_xp_v1203(
             actual_prof_xp, self.profession_xp_to_next(plevel, profession),
-            plevel, content_level, content_key=content_key)
+            plevel, content_level, content_key=content_key, continuous=True)
         if tool_progress:
             tool_xp = reward_xp_v1203(
                 tool_xp, self.tool_xp_to_next(tlevel_preview, tool_type),
-                tlevel_preview, content_level, tool=True, content_key=content_key)
+                tlevel_preview, content_level, tool=True, content_key=content_key, continuous=True)
 
         # v12.00.2: only fully successful jewelry recipes have a
         # profession-specific supplement. The previous reward is a floor.
@@ -365,10 +365,10 @@ def grant_tool_progress(
         from systems.profession_exp_pacing_v1201 import improved_work_xp
         tool_xp = improved_work_xp(
             tool_xp, self.tool_xp_to_next(level, tool_type), level,
-            content_level, tool=True)
+            content_level, tool=True, continuous=True)
         from systems.profession_xp_v1203 import reward_xp_v1203
         tool_xp = reward_xp_v1203(
-            tool_xp,self.tool_xp_to_next(level,tool_type),level,content_level,tool=True)
+            tool_xp,self.tool_xp_to_next(level,tool_type),level,content_level,tool=True, continuous=True)
         from systems.live_progression_v1206 import xp_with_live_bonus
         tool_xp = xp_with_live_bonus(tool_xp, tool_type, tool=True)
         tool_xp = self.apply_double_xp(tool_xp)
@@ -487,9 +487,9 @@ async def grant_tool_reward_xp(
         from systems.profession_exp_pacing_v1201 import improved_work_xp
         tool_xp = improved_work_xp(
             tool_xp, self.tool_xp_to_next(level, tool_type),
-            level, content_level, tool=True)
+            level, content_level, tool=True, continuous=True)
         from systems.profession_xp_v1203 import reward_xp_v1203
-        tool_xp=reward_xp_v1203(tool_xp,self.tool_xp_to_next(level,tool_type),level,content_level,tool=True)
+        tool_xp=reward_xp_v1203(tool_xp,self.tool_xp_to_next(level,tool_type),level,content_level,tool=True, continuous=True)
         tool_xp = self.apply_double_xp(tool_xp)
         from systems.live_progression_v1206 import xp_with_live_bonus
         tool_xp = xp_with_live_bonus(tool_xp, tool_type, tool=True)
@@ -609,25 +609,25 @@ async def grant_profession_reward_xp(
         actual_profession_xp = improved_work_xp(
             actual_profession_xp,
             self.profession_xp_to_next(plevel, profession),
-            plevel, content_level, tool=False)
+            plevel, content_level, tool=False, continuous=True)
         tool_xp = improved_work_xp(
             tool_xp, self.tool_xp_to_next(tlevel_preview, tool_type),
-            tlevel_preview, content_level, tool=True)
+            tlevel_preview, content_level, tool=True, continuous=True)
         from systems.profession_xp_v1203 import reward_xp_v1203
         actual_profession_xp = reward_xp_v1203(
             actual_profession_xp, self.profession_xp_to_next(plevel, profession),
-            plevel, content_level)
+            plevel, content_level, continuous=True)
         tool_xp = reward_xp_v1203(
             tool_xp, self.tool_xp_to_next(tlevel_preview, tool_type),
-            tlevel_preview, content_level, tool=True)
+            tlevel_preview, content_level, tool=True, continuous=True)
         if quest is not None:
             from systems.profession_xp_v1203 import quest_reward_floor_v1203
             actual_profession_xp = quest_reward_floor_v1203(
                 actual_profession_xp,
-                self.profession_xp_to_next(plevel, profession),plevel,quest)
+                self.profession_xp_to_next(plevel, profession),plevel,quest, continuous=True)
             tool_xp = quest_reward_floor_v1203(
                 tool_xp,self.tool_xp_to_next(tlevel_preview,tool_type),
-                tlevel_preview,quest,tool=True)
+                tlevel_preview,quest,tool=True, continuous=True)
         from systems.live_progression_v1206 import xp_with_live_bonus
         actual_profession_xp = xp_with_live_bonus(actual_profession_xp, profession)
         tool_xp = xp_with_live_bonus(tool_xp, tool_type, tool=True)

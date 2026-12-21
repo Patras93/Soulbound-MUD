@@ -153,7 +153,7 @@ def run():
                     skill_before = db.skill_progress(a.account_id,cure['id'])
                     skill_use,skill_scope=asyncio.run(use(a,'skill Cure Beam'))
                     skill_after = db.skill_progress(a.account_id,cure['id'])
-                    ck(skill_use[0]>1 and skill_use[1]<mp,'native learned Cure Beam heals and pays mana')
+                    ck(1<skill_use[0]<=1+max(1,a.max_hp()*40//100) and skill_use[1]<mp,'native learned Cure Beam heals within cap and pays mana')
                     ck(skill_after['uses']==skill_before['uses']+1,'real skill usage recorded exactly once')
                     ck((skill_after['level'],skill_after['xp']) > (skill_before['level'],skill_before['xp']),'real skill XP paid')
                     ck('use_skill' in skill_scope.phases and clean(a),'successful skill phase and clean awaits')
