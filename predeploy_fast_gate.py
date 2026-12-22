@@ -199,6 +199,10 @@ def run():
     assert world_balance_test() == 376
     from validation.current_gameplay_balance_v11718_regression import run as gameplay_balance_test
     assert gameplay_balance_test() == 136
+    from validation.current_performance_v11719_regression import run_gc
+    assert run_gc() == 20
+    from validation.current_whole_balance_v11720_regression import run as whole_balance_test
+    assert whole_balance_test() == 189
     from validation.v2007_consider_region_import import run_regression as consider_region_test
     assert consider_region_test() == 74
     print('KONTROLA WSTEPNA: CONSIDER - REGIONY 74/74 PASS',flush=True)

@@ -150,7 +150,10 @@ def attach_by_item(conn,aid,slot,iid,catalog,*,commit=True,confirm_disposable_co
     """Atomic experimental equip: real v105 equipment + per-copy slot binding."""
     _require_copy(confirm_disposable_copy)
     aid=int(aid);slot=str(slot);iid=str(iid)
-    if not slot or iid not in _equipment_catalog(catalog):
+    # The catalogue has stable string IDs, as in _check_account. A single
+    # equip needs one lookup, not a set of every armor/weapon in the world.
+    candidate = catalog.get(iid)
+    if not slot or not isinstance(candidate, dict) or candidate.get('type') not in ('armor','weapon'):
         raise ValueError('v106 EQ: nieprawidłowy slot lub typ przedmiotu')
     outer=conn.in_transaction
     # v105 DatabaseInventoryMixin.equip(..., commit=False) must leave its SQL

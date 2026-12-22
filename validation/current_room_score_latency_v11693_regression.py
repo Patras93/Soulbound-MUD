@@ -61,7 +61,7 @@ def run():
         ck(a.find_room_matches('owa komnata 001')==['new1'],'independent result')
         before=rooms.scans
         m.catalog_assign('Renamed','ROOMS',rooms,('new1','name'))
-        ck(a.find_room_matches('renamed')==['new1'] and rooms.scans==before+1,'old key rename rebuild')
+        ck(a.find_room_matches('renamed')==['new1'] and rooms.scans==before,'old key rename uses journal without full scan')
         ck(a.find_room_matches('owa komnata 001')==[],'partial cache invalidated')
         before=rooms.scans
         m.catalog_pop_path('ROOMS',rooms,(),'new1')

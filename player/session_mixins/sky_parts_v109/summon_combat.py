@@ -219,7 +219,9 @@ class SkySummonCombatV109Mixin:
             if stance=='bron':
                 self.skill_guard=max(int(getattr(self,'skill_guard',0) or 0),max(1,int(owner_max_hp*.02)))
             if stance=='wspieraj':
-                self.current_hp=min(owner_max_hp,self.current_hp+max(1,int(owner_max_hp*.015)))
+                from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
+                if not superboss_healing_blocked_v11179(self):
+                    self.current_hp=min(owner_max_hp,self.current_hp+max(1,int(owner_max_hp*.015)))
             if elemental and elemental['element'] in ('lod','krysztal'):
                 # Ice and crystal specialize in shielding. Use the preexisting guard
                 # contract, consumed on the next incoming hit; don't overwrite buffs.

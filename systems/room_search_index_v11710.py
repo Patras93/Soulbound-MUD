@@ -88,18 +88,26 @@ def refresh_room_index(actor, rooms, stamp, now, cache, journal):
             if count <= len(journal):
                 records = list(reversed(list(islice(reversed(journal), count))))
                 if (all(rec[0] == old_stamp[3] + i + 1 for i, rec in enumerate(records))
-                        and all(cid == id(rooms) and rid in rooms and
-                                (rid not in rows or rows[rid][0] == _signature(rooms[rid]))
-                                for _, cid, rid in records)):
+                        and all(cid == id(rooms) and rid in rooms for _, cid, rid in records)):
                     keys = list(dict.fromkeys(rid for _, _, rid in records if rid not in rows))
-                    if len(rooms) == len(rows) + len(keys):
+                    touched = dict.fromkeys(rid for _, _, rid in records if rid in rows)
+                    changed = [(rid, _signature(rooms[rid])) for rid in touched
+                               if rows[rid][0] != _signature(rooms[rid])]
+                    if len(changed) <= 128 and len(rooms) == len(rows) + len(keys):
                         tail = list(islice(reversed(rooms), len(keys)))
                         if set(tail) == set(keys):
-                            if not keys:
+                            if not keys and not changed:
                                 return stamp, built, data, rows, rooms, memo
-                            with performance_phase('guide_index_append'):
-                                _append(actor, rooms, data, rows, reversed(tail))
-                            return stamp, built, data, rows, rooms, {}
+                            if changed:
+                                with performance_phase('guide_index_journal_repair'):
+                                    _repair_names(actor, rooms, data, rows, changed)
+                            if keys:
+                                with performance_phase('guide_index_append'):
+                                    _append(actor, rooms, data, rows, reversed(tail))
+                            # Keep the original hourly safety deadline: journal
+                            # repairs must never postpone a full verification.
+                            rebound = (data[0], data[1], data[2]) if changed else data
+                            return stamp, built, rebound, rows, rooms, {}
         # Missing/overflowed journal, hourly safety refresh or actual rename.
         # Verify the original prefix and collect ONLY changes in one scan.
         with performance_phase('guide_index_verify'):

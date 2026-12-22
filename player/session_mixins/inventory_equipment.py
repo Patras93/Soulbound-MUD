@@ -1070,24 +1070,26 @@ class SessionInventoryEquipmentMixin:
                 )
                 return
 
-            active_classes = set(self.active_class_names())
-            owned = {}
-            for item_id, qty in self._owned_inventory_quantities_v0717().items():
-                item = ITEMS.get(item_id)
-                if not item or item.get("type") != "armor":
-                    continue
-                required_level = max(0, int(item.get("required_level", 0) or 0))
-                if required_level and int(self.character.character_level) < required_level:
-                    continue
-                required_class = None if item.get("universal_all_classes") else item.get("required_class")
-                if required_class and required_class not in active_classes:
-                    continue
-                required_race = item.get("required_race")
-                if required_race and str(self.character.race) != str(required_race):
-                    continue
-                if not self.equipment_mastery_requirement_met(item):
-                    continue
-                owned[item_id] = (item, qty)
+            from systems.hotpaths_v11709 import stats_scope
+            with stats_scope(self):
+                active_classes = set(self.active_class_names())
+                owned = {}
+                for item_id, qty in self._owned_inventory_quantities_v0717().items():
+                    item = ITEMS.get(item_id)
+                    if not item or item.get("type") != "armor":
+                        continue
+                    required_level = max(0, int(item.get("required_level", 0) or 0))
+                    if required_level and int(self.character.character_level) < required_level:
+                        continue
+                    required_class = None if item.get("universal_all_classes") else item.get("required_class")
+                    if required_class and required_class not in active_classes:
+                        continue
+                    required_race = item.get("required_race")
+                    if required_race and str(self.character.race) != str(required_race):
+                        continue
+                    if not self.equipment_mastery_requirement_met(item):
+                        continue
+                    owned[item_id] = (item, qty)
 
             if not owned:
                 await self.send("AUTO EQ: nie masz żadnego dostępnego EQ do założenia.")
@@ -1105,21 +1107,22 @@ class SessionInventoryEquipmentMixin:
             )
 
             for slot in single_slots:
-                candidates = [
-                    (self.auto_equipment_score_v03040(item, item_id), item_id, item)
-                    for item_id, (item, qty) in owned.items()
-                    if qty > 0 and item.get("slot") == slot
-                ]
-                if not candidates:
-                    continue
-                candidates.sort(key=lambda row: row[0], reverse=True)
-                _score, best_id, best_item = candidates[0]
-                old_id = equipped_by_slot_v0717.get(slot)
-                old_item = ITEMS.get(old_id) if old_id else None
-                if old_id == best_id:
-                    continue
-                if old_item and self.auto_equipment_score_v03040(old_item, old_id) >= self.auto_equipment_score_v03040(best_item, best_id):
-                    continue
+                with stats_scope(self):
+                    candidates = [
+                        (self.auto_equipment_score_v03040(item, item_id), item_id, item)
+                        for item_id, (item, qty) in owned.items()
+                        if qty > 0 and item.get("slot") == slot
+                    ]
+                    if not candidates:
+                        continue
+                    candidates.sort(key=lambda row: row[0], reverse=True)
+                    _score, best_id, best_item = candidates[0]
+                    old_id = equipped_by_slot_v0717.get(slot)
+                    old_item = ITEMS.get(old_id) if old_id else None
+                    if old_id == best_id:
+                        continue
+                    if old_item and self.auto_equipment_score_v03040(old_item, old_id) >= _score:
+                        continue
                 if slot == "necklace" and old_id:
                     returned_gems.extend(await self.return_socketed_gems(slot, old_id))
                 self.server.db.equip(self.account_id, slot, best_id, commit=False)
@@ -1166,12 +1169,14 @@ class SessionInventoryEquipmentMixin:
                     candidate_counts[item_id] = max(candidate_counts.get(item_id, 0), count)
 
                 expanded = []
-                for item_id, count in candidate_counts.items():
-                    item = candidate_items.get(item_id)
-                    if not item:
-                        continue
-                    for _ in range(min(2, max(0, int(count)))):
-                        expanded.append((self.auto_equipment_score_v03040(item, item_id), item_id, item))
+                with stats_scope(self):
+                    for item_id, count in candidate_counts.items():
+                        item = candidate_items.get(item_id)
+                        copies = min(2, max(0, int(count)))
+                        if not item or not copies:
+                            continue
+                        entry = (self.auto_equipment_score_v03040(item, item_id), item_id, item)
+                        expanded.extend([entry] * copies)
                 if not expanded:
                     continue
                 expanded.sort(key=lambda row: row[0], reverse=True)
@@ -1224,8 +1229,9 @@ class SessionInventoryEquipmentMixin:
             if changes:
                 self.server.db.conn.commit()
 
-            self.current_hp = min(self.current_hp, self.max_hp())
-            self.current_mana = min(self.current_mana, self.max_mana())
+            with stats_scope(self):
+                self.current_hp = min(self.current_hp, self.max_hp())
+                self.current_mana = min(self.current_mana, self.max_mana())
 
             if not changes:
                 await self.send("AUTO EQ: masz już najmocniejsze dostępne indywidualne części według statystyk EQ.")

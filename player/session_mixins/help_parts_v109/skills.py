@@ -6,6 +6,7 @@
 import os
 from difflib import get_close_matches
 from core.classes_skills import effective_skill_mana_cost
+from systems.gameplay_balance_v11718 import recovery_skill
 from core.progression_600 import SKILL_MAX_LEVEL
 from core.progression_resources import skill_xp_to_next
 from player.session_mixins.exploration_progress import ALL_EXPLORATION_ROOMS, ROOMS, normalize_lookup_text
@@ -229,7 +230,8 @@ class HelpSkillsV109Mixin:
             mastery_current = self.class_mastery_level(class_name)
             learned = self.server.db.knows_skill(self.account_id, skill["id"])
             active = class_name in self.active_class_names()
-            mana = effective_skill_mana_cost(skill, class_name)
+            mana = (self.combat_skill_payment_v11720(skill, class_name) if recovery_skill(skill)
+                    else effective_skill_mana_cost(skill, class_name))
             base_cd = int(skill.get("cooldown", 0) or 0)
 
             await self.send(f"HELP SKILL: {skill['name']}.")

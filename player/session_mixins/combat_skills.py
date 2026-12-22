@@ -11,7 +11,7 @@ from core.perf_diagnostics_v11320 import equipment_read_snapshot
 import time
 
 from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
-from systems.gameplay_balance_v11718 import bounded_restore, bounded_skill_heal, REGEN_PULSE_PERCENT, DRAIN_RECOVERY_PERCENT
+from systems.gameplay_balance_v11718 import bounded_restore, bounded_skill_heal, REGEN_PULSE_PERCENT, DRAIN_RECOVERY_PERCENT, paid_skill_mana_cost, drain_recovery_from_damage
 from systems.party_synergies import (
     party_synergy_damage_multiplier_v11338,
     party_synergy_healing_multiplier_v11338,
@@ -54,6 +54,9 @@ class SessionCombatSkillsMixin:
             ):
                 cost = max(0, int(skill.get("uoss_support_mp_cost") or 0))
         return cost
+
+    def combat_skill_payment_v11720(self, skill, class_name):
+        return paid_skill_mana_cost(self, skill, self.combat_skill_mana_cost_v11191(skill, class_name))
 
     def offensive_skill_damage_type_v11190(self, skill):
         """Canonical physical/magic/feedback scaling channel for damaging skills.
@@ -496,9 +499,7 @@ class SessionCombatSkillsMixin:
                         f"{skill['name']} jest na cooldownie jeszcze {int(ready_at - now + 0.999)} sekund."
                     )
                     return
-                mana_cost = self.combat_skill_mana_cost_v11191(skill, skill_class)
-                if mana_cost > 0:
-                    mana_cost = int(round(mana_cost * self.equipment_mp_cost_multiplier_v11176()))
+                mana_cost = self.combat_skill_payment_v11720(skill, skill_class)
                 if mana_cost > self.current_mana:
                     await self.send(
                         f"Za mało Many. {skill['name']} wymaga {mana_cost}, a masz {self.current_mana}."
@@ -2768,6 +2769,7 @@ class SessionCombatSkillsMixin:
                     machine_note=""
                 if damage>0 and not _mec_percent_damage_exact and _inferred_element_v11339:
                     damage+=await self._v1800_elemental_reaction(mob,_inferred_element_v11339,damage)
+                _inflicted_hp_v11720 = min(max(0, int(mob.hp)), max(0, int(damage)))
                 mob.hp -= damage
                 if (
                     skill.get("mec_authored")
@@ -2828,9 +2830,9 @@ class SessionCombatSkillsMixin:
                         requested_heal = 0
                         await self.send("Machine nie posiada energii życiowej do wyssania.")
                     else:
-                        requested_heal = max(
-                            1,
-                            int(damage * skill.get("drain_pct", 0.4) * self.character.class_drain_healing_multiplier())
+                        requested_heal = drain_recovery_from_damage(
+                            _inflicted_hp_v11720, skill.get("drain_pct", 0.4),
+                            self.character.class_drain_healing_multiplier()
                         )
                     # Drain nadal skaluje się z obrażeniami, ale pojedynczy cast nie
                     # może przywrócić więcej niż 25% maksymalnego HP.

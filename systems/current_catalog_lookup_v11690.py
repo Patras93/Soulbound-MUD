@@ -52,3 +52,28 @@ def guide_npc_match(npcs, rooms, query, normalize):
                if nid in npcs and npcs[nid].get('room') in rooms
                and any(q in alias for alias in names if alias)]
     return partial[0] if len(partial) == 1 else None
+
+
+_quest_npc_index = None
+
+
+def quest_npc_index(npcs, normalize):
+    """Static-only receiver metadata, no player state or inventory is cached."""
+    global _quest_npc_index
+    stamp = (len(npcs), catalog_mutations.NPCS_GENERATION_V11650,
+             getattr(normalize, '__func__', normalize))
+    cached = _quest_npc_index
+    if cached is None or cached[0] is not npcs or cached[1] != stamp:
+        names, linked, rooms = {}, {}, {}
+        for npc in npcs.values():
+            name = normalize(str(npc.get("name") or ""))
+            if name:
+                names.setdefault(name, []).append(npc)
+            rooms.setdefault(npc.get("room"), []).append(npc)
+            quests = set(npc.get("quest_chain") or ()) | set(npc.get("specialist_quests") or ())
+            if npc.get("quest"):
+                quests.add(npc["quest"])
+            for quest in quests:
+                linked.setdefault(quest, []).append(npc)
+        cached = _quest_npc_index = (npcs, stamp, names, linked, rooms)
+    return cached[2:]

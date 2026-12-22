@@ -55,7 +55,10 @@ print(f"Soulbound bootstrap port open: {_BOOT_SOCKET.getsockname()}", flush=True
 # historical modules remain behind a measured compatibility bridge.
 # The manifest keeps load/override policy explicit and server.py never executes
 # project source text into its own globals.
+import time as _sb11719_boot_time
+_sb11719_catalog_started = _sb11719_boot_time.monotonic()
 RUNTIME_ARCHITECTURE_STATE = load_native_runtime(_ROOT, globals())
+_sb11719_native_done = _sb11719_boot_time.monotonic()
 
 
 # v39: Historical legacy modules still export older LATEST_CHANGES_TITLE and
@@ -863,6 +866,8 @@ else:
         "reason": "Run before deploy with SOULBOUND_FULL_AUDIT=1; skipped during normal server startup.",
     }
 
+
+print(f'[PERF BOOT v11719] catalog_finalize={_sb11719_boot_time.monotonic()-_sb11719_native_done:.3f}s; catalog_total={_sb11719_boot_time.monotonic()-_sb11719_catalog_started:.3f}s',flush=True)
 
 if __name__ == '__main__':
     main()

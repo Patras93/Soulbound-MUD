@@ -8,6 +8,8 @@ import server  # Install complete HELP and 22-class skill indexes.
 from core.classes_skills import CLASS_SKILLS
 from core.bootstrap_economy_professions import VERSION
 from player.session_mixins.help_system import SessionHelpSystemMixin
+from player.session_mixins.combat_skills import SessionCombatSkillsMixin
+from systems.gameplay_balance_v11718 import recovery_skill, RECOVERY_MANA_PERCENT
 from world.world_state import _FINAL_SKILL_HELP_EXACT_INDEX, _FINAL_SKILL_HELP_SEARCH_ROWS
 from storage.db_shared import normalize_lookup_text
 
@@ -25,10 +27,12 @@ class _Probe(SessionHelpSystemMixin):
 class _DB:
     def knows_skill(self, account_id, skill_id): return False
 
-class _Actual(SessionHelpSystemMixin):
-    def __init__(self, klass):
+class _Actual(SessionHelpSystemMixin, SessionCombatSkillsMixin):
+    def __init__(self, klass, mana_pool=1000):
         self.sent=[]
         self.klass=klass
+        self.mana_pool=mana_pool
+        self.current_mana=mana_pool
         self.server=SimpleNamespace(db=_DB())
         self.account_id=1
     def is_admin(self): return False
@@ -39,6 +43,12 @@ class _Actual(SessionHelpSystemMixin):
     def class_mastery_level(self, klass): return 1
     def active_class_names(self): return (self.klass,)
     def class_teacher(self, klass): return (None,None)
+    # These are state providers, not replacement implementations for the
+    # real shared MP calculator. Run the same code as actual player sessions.
+    def max_mana(self): return self.mana_pool
+    def equipment_mp_cost_multiplier_v11176(self): return 1.0
+    def mec_support_effect_v11149(self): return False
+    def mec_vmax_active_v0319(self): return False
 
 async def _help(text, session):
     await session.show_help(text)
@@ -81,6 +91,21 @@ def run_regression():
         ck(sess.sent and sess.sent[0]=='HELP SKILL: '+sk['name']+'.', 'real help name '+klass)
         ck(any('Klasa: '+klass in t for t in sess.sent), 'real help class '+klass)
         ck(any(t.startswith('Status:') for t in sess.sent), 'real help status '+klass)
+        # v117.00.20: the historical dispatch fixture must expose the actual
+        # shared combat-cost API, and HELP must report the paid recovery cost
+        # at both an ordinary and a large mana pool without casting anything.
+        sample=next((sk for sk in skills if recovery_skill(sk)
+                     and sess.combat_skill_mana_cost_v11191(sk,klass)>0),None)
+        if sample:
+            nominal=sess.combat_skill_mana_cost_v11191(sample,klass)
+            for pool in (1000,100000):
+                actor=_Actual(klass,pool)
+                await_help=asyncio.run(_help('skill '+sample['id'],actor))
+                floor=(max(0,pool-10000)*RECOVERY_MANA_PERCENT[sample['kind']]+99)//100
+                expected=max(nominal,floor)
+                ck(any(t.startswith(f'Mana: {expected}.') for t in await_help.sent),
+                   'real recovery mana help '+klass+' '+str(pool))
+                ck(actor.current_mana==pool,'help must not spend mana '+klass)
     # Historical command aliases for renamed skills must continue to open help.
     sample_aliases=0
     for klass, skills in legacy_skills.items():

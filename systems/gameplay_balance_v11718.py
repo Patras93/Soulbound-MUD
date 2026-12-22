@@ -33,3 +33,35 @@ def bounded_skill_heal(skill, maximum, amount, *, group=None, support=False):
         (SUPPORT_SINGLE_PERCENT if support else SINGLE_HEAL_PERCENT)
     )
     return bounded_restore(maximum, amount, percent)
+
+
+# v117.00.20: significant mana pools cannot turn cost-based healing into
+# unlimited recovery. Keep early pools and mana-free physical skills intact.
+RECOVERY_MANA_RESERVE = 10_000
+RECOVERY_MANA_PERCENT = {"heal": 4, "group_heal": 6, "regen": 3, "drain": 2}
+
+
+def recovery_skill(skill):
+    return skill.get("kind") in RECOVERY_MANA_PERCENT
+
+
+def paid_skill_mana_cost(actor, skill, nominal):
+    nominal = max(0, int(nominal))
+    if not nominal:
+        return 0
+    discounted = max(0, int(round(nominal * actor.equipment_mp_cost_multiplier_v11176())))
+    pct = RECOVERY_MANA_PERCENT.get(skill.get("kind"), 0)
+    if not pct:
+        return discounted
+    if skill.get("mec_special") == "heal_beam" and actor.mec_support_effect_v11149():
+        pct = RECOVERY_MANA_PERCENT["group_heal"]
+    reserve = max(0, int(actor.max_mana()) - RECOVERY_MANA_RESERVE)
+    # Discount applies to the base cost, but not the minimum high-pool cost.
+    return max(discounted, (reserve * pct + 99) // 100)
+
+
+def drain_recovery_from_damage(inflicted, percent, class_multiplier):
+    inflicted = max(0, int(inflicted))
+    if not inflicted or percent <= 0 or class_multiplier <= 0:
+        return 0
+    return min(inflicted, max(1, int(inflicted * percent * class_multiplier)))

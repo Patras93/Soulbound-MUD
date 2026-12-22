@@ -105,6 +105,40 @@ class GCPolicy:
             self.young_runs = self.young_runs + 1 if generation == 0 else 0
 
 
+class RuntimeGCPolicy(GCPolicy):
+    """Prefer a quiet server and stable memory, without suppressing young GC.
+
+    Full-age is a soft deadline with clients, and an absolute two-times
+    deadline when process memory is measurable (never more than 12 hours).
+    Pressure and the conservative no-telemetry policy always take precedence.
+    """
+    def choose(self, now, memory, count, *, idle, transaction=False):
+        if not idle:
+            self.idle_collected = False
+        if transaction:
+            return None
+        if memory is None or self.baseline is None:
+            return super().choose(now, memory, count, idle=idle, transaction=False)
+        if memory - self.baseline >= PRESSURE_BYTES:
+            return 2, 'memory'
+        age = now - self.last_full
+        soft = self.full_age_limit
+        hard = min(12 * 60 * 60, soft * 2)
+        if age >= hard:
+            return 2, 'age_hard'
+        # Avoid boot's expensive two-minute scan of newly allocated catalogues.
+        # After a zero-yield scan do not spend half the backoff interval again.
+        idle_due = 30 * 60 if soft == MAX_FULL_AGE else soft
+        if idle and age >= soft:
+            return 2, 'age'
+        if (idle and not self.idle_collected and age >= idle_due
+                and (self.debt or count >= self.young_threshold)):
+            return 2, 'idle'
+        if count >= self.young_threshold or (count > 0 and now - self.last_young >= 30):
+            return (1, 'middle') if self.young_runs >= self.middle_every else (0, 'young')
+        return None
+
+
 @contextmanager
 def suspend_automatic_gc():
     original = gc.get_threshold()
@@ -129,9 +163,9 @@ async def manage_gc(server):
         except (OSError, AttributeError, ValueError):
             read_memory = lambda: None
         memory = read_memory()
-        policy = GCPolicy(monotonic(), memory, thresholds)
+        policy = RuntimeGCPolicy(monotonic(), memory, thresholds)
         next_sample = 0.0
-        print('[GC POLICY v11715] kolekcje mlode aktywne; po zerowym odzysku bezczynne pelne GC najwczesniej po polowie limitu 180-360 min; bez pomiaru 90 min; prog wzrostu pamieci 128 MiB', flush=True)
+        print('[GC POLICY v11719] mlode kolekcje aktywne; przy pomiarze RAM pierwszy idle po 30 min, po zerowym odzysku idle 180-360 min; gracze: twardy limit 180-720 min; bez pomiaru 90 min; prog 128 MiB', flush=True)
         while True:
             await asyncio.sleep(0.5)
             now = monotonic()

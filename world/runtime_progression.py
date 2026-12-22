@@ -863,10 +863,10 @@ def _generate_zone_semantic_v03013(rooms, zone, ids):
     connected = list(comps[0])
     links = 0
     for comp in comps[1:]:
-        cand = mod._candidate_links(rooms, connected, comp, seed)
-        if not cand:
+        cand = mod._best_component_link(rooms, connected, comp, seed, role_cache)
+        if cand is None:
             raise RuntimeError(f"Topology generator has no free slots in zone {zone!r} for component {comp[:3]}")
-        _, a, da, b, db = cand[0]
+        _, a, da, b, db = cand
         if not mod._connect(rooms, a, da, b, db):
             raise RuntimeError(f"Topology generator failed to connect {a} and {b}")
         links += 1
@@ -875,24 +875,7 @@ def _generate_zone_semantic_v03013(rooms, zone, ids):
     # Ordered five-round trials must stay a chain. A generated loop can let the
     # player skip rounds, so those zones deliberately get no procedural shortcut.
     loop_target = 0 if zone in _V03013_ORDERED_TRIAL_ZONES else (max(1, len(ids)//6) if len(ids) >= 5 else 0)
-    loops = 0
-    pair_candidates = []
-    ordered = sorted(ids)
-    for i, a in enumerate(ordered):
-        for b in ordered[i+1:]:
-            if b in rooms[a].get("exits", {}).values():
-                continue
-            for da in mod.GENERATED_DIRS:
-                db = mod.OPPOSITE[da]
-                if mod._free(rooms[a], da) and mod._free(rooms[b], db):
-                    compat = mod._role_compat(role_cache[a], role_cache[b])
-                    pair_candidates.append((compat*10.0 + mod._unit(f"{seed}:loop:{a}:{da}:{b}"), a, da, b, db))
-    pair_candidates.sort(reverse=True)
-    for _, a, da, b, db in pair_candidates:
-        if loops >= loop_target:
-            break
-        if mod._connect(rooms, a, da, b, db):
-            loops += 1
+    loops = mod._add_semantic_loops(rooms, ids, seed, role_cache, loop_target)
 
     depth = {root:0}; q = __import__('collections').deque([root])
     while q:

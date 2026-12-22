@@ -72,3 +72,19 @@ def balanced_order_reward_v1406(recipe, needed, item, required_level, *, item_ca
         prof_factor += (tier-1)*20
         tool_factor += (tier-1)*20
     return coins, max(raw_prof,raw_prof*prof_factor//100), max(raw_tool,raw_tool*tool_factor//100)
+
+
+
+def product_order_content_level(item_id, recipes, profession_level):
+    """Lowest valid tier of the same deliverable in its real recipe source.
+
+    An output can be made from multiple recipes, so the cheapest legitimate
+    tier wins. Legacy orders whose recipes were removed keep their historical
+    fallback rather than losing a reward.
+    """
+    stages = []
+    for recipe in recipes.values():
+        if isinstance(recipe, dict) and str(recipe.get("output") or "") == item_id:
+            stages.append(max(1, int(recipe.get("min_profession_level",
+                                                recipe.get("min_tool_level", 1)) or 1)))
+    return min(stages) if stages else max(1, int(profession_level))
