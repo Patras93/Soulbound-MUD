@@ -63,7 +63,7 @@ def run():
         cm.catalog_assign('Zmieniona', 'ROOMS', rooms, ('r4','name'))
         cm.catalog_assign('Nowy las', 'ROOMS', rooms, ('r4','zone'))
         next_index = a._v11644_get_room_index()
-        ck(next_index[1] is first[1] and a.calls == base_calls+1 and rooms.scans == before+1, 'rename repairs one row')
+        ck(next_index[1] is first[1] and a.calls == base_calls+1 and rooms.scans == before, 'journal rename repairs one row without full scan')
         ck(a.find_room_matches('Komnata 00004') == [] and a.find_room_matches('Zmieniona') == ['r4'], 'rename removes old aliases')
         ck(a.rooms_in_exact_zone('Nowy las') == old.rooms_in_exact_zone('Nowy las'), 'zone movement')
         cm.catalog_assign('Zmieniona', 'ROOMS', rooms, ('r5','name'))

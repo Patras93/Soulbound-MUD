@@ -66,7 +66,7 @@ class SessionPartyMixin:
                     continue
                 if self.skill_cooldown_ready_at_v0364(skill) > now:
                     continue
-                mana_cost = int(skill.get("mana", 0) or 0)
+                mana_cost = self.combat_skill_payment_v11720(skill, "Kapłan")
                 if mana_cost > self.current_mana:
                     continue
                 progress = self.server.db.skill_progress(self.account_id, skill["id"])
@@ -120,7 +120,7 @@ class SessionPartyMixin:
                 now = time.time()
                 if self.skill_cooldown_ready_at_v0364(skill) > now:
                     return False
-                mana_cost = int(skill.get("mana", 0) or 0)
+                mana_cost = self.combat_skill_payment_v11720(skill, "Kapłan")
                 if mana_cost > self.current_mana:
                     return False
                 progress = self.server.db.skill_progress(self.account_id, skill["id"])

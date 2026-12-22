@@ -44,7 +44,10 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         from systems.runtime_activation import authorized_mode
         _runtime_mode = authorized_mode(DB_PATH)
         self.start_time_v1224 = time.time()
+        _boot_init_started = time.monotonic()
         self.db = Database(DB_PATH)
+        print(f"[PERF BOOT v11719] sqlite_init={time.monotonic()-_boot_init_started:.3f}s", flush=True)
+        _boot_restore_started = time.monotonic()
         # v116.00.64: set before any session, scheduled reward or login gift.
         self.db._uncapped_awards_v11664 = True
         self.db._rebalanced_awards_v11664 = True
@@ -92,7 +95,10 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # v12.00.4: restore additive live rooms/mobs/exits BEFORE World() spawns.
         from systems.published_world_content import PublishedWorldContent
         self.published_world_content = PublishedWorldContent(self.db)
+        print(f"[PERF BOOT v11719] restore_and_verify={time.monotonic()-_boot_restore_started:.3f}s", flush=True)
+        _boot_world_started = time.monotonic()
         self.world = World(lazy=True)
+        print(f"[PERF BOOT v11719] world_init={time.monotonic()-_boot_world_started:.3f}s", flush=True)
         self.sessions = set()
         self.world.lazy_rooms_v11702.occupants = lambda: {
             s.character.room_id for s in tuple(self.sessions)
@@ -726,6 +732,8 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # Build the pure sale-name index before accepting player commands.
         # Runtime item additions update it incrementally, not during startup again.
         from systems.current_hotpaths_v11691 import prepare_sale_index
+        import time as _boot_index_time
+        _boot_index_started = _boot_index_time.monotonic()
         prepare_sale_index(ITEMS)
         from systems.quest_reads_v11712 import prepare_crafted_index
         prepare_crafted_index(ITEMS)
@@ -734,6 +742,7 @@ class MudServer(MudSessionsV109Mixin, MudPartyMembersV109Mixin, MudEngagementV10
         # Pure geometry: no character, database or achievement operations.
         from systems.atlas_eq_reads_v11707 import prepare_atlas_index
         prepare_atlas_index(index_actor.global_discovery_atlas_catalog_v1120())
+        print(f"[PERF BOOT v11719] index_warmup={_boot_index_time.monotonic()-_boot_index_started:.3f}s", flush=True)
         boot_socket = take_boot_socket()
         if boot_socket is not None:
             server = await asyncio.start_server(self.accept_client_v11687, sock=boot_socket)

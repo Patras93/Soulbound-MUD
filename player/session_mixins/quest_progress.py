@@ -518,7 +518,7 @@ class SessionQuestProgressMixin:
                 purpose='quest_turnin'
             ))
 
-    def recover_broken_collect_progress_v03310(self, quest_id):
+    def recover_broken_collect_progress_v03310(self, quest_id, *, row=None, physical=None):
             """One-way recovery for active collect quests affected by old storage/craft bugs.
 
             We only raise progress up to physically owned stock and never above needed. This
@@ -526,12 +526,15 @@ class SessionQuestProgressMixin:
             the required items were produced/looted after acceptance.
             """
             q = QUESTS.get(quest_id)
-            row = self.server.db.quest(self.account_id, quest_id)
+            if row is None:
+                row = self.server.db.quest(self.account_id, quest_id)
             if not q or not row or row["status"] != "active" or q.get("kind") != "collect":
                 return 0
             needed = max(1, int(q.get("needed", 1)))
             current = max(0, int(row["progress"]))
-            physical = min(needed, int(self.quest_crafted_item_have_v0333(q.get("target"))))
+            if physical is None:
+                physical = self.quest_crafted_item_have_v0333(q.get("target"))
+            physical = min(needed, int(physical))
             if physical > current and (q.get("track_craft_progress") or q.get("target") in CRAFT_MATERIAL_STORAGE_IDS):
                 self.server.db.set_quest_progress(self.account_id, quest_id, physical)
                 return physical
@@ -559,13 +562,11 @@ class SessionQuestProgressMixin:
             if q["kind"] == "collect":
                 # v0.33.11: napraw aktywne questy, które przez stary błąd
                 # storage/craft pozostały na 0/x mimo posiadania celu.
-                self.recover_broken_collect_progress_v03310(quest_id)
-                row = self.server.db.quest(self.account_id, quest_id)
-                # v0.30.7: widoczny postęp questa dostawczego oznacza realną
-                # liczbę zaliczonych sztuk, które nadal są dostępne do oddania.
-                # Historyczny licznik zdarzeń nadal chroni przed starym zapasem.
-                gathered = min(int(row["progress"]), needed)
                 have = self.quest_crafted_item_have_v0333(q["target"])
+                repaired = self.recover_broken_collect_progress_v03310(quest_id, row=row, physical=have)
+                # No inventory mutation in the repair itself. Reuse the same
+                # physical count and the returned (possibly updated) progress.
+                gathered = min(int(repaired), needed)
                 progress = min(gathered, int(have), needed)
                 return progress, progress >= needed
 

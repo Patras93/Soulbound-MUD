@@ -11,7 +11,7 @@ from systems.content_registry import NPCS
 from systems.equipment_crafting import ALCHEMY_RECIPES, COOK_RECIPES, CRAFT_RECIPES, JEWELCRAFT_RECIPES
 from systems.professions import V03053_CRAFT_RECIPES
 from core.mines_threat import ITEMS
-from systems.profession_order_rewards_v1406 import balanced_order_reward_v1406
+from systems.profession_order_rewards_v1406 import balanced_order_reward_v1406, product_order_content_level
 
 
 CRAFTING_ORDER_REFRESH_SECONDS_V0600 = 3600
@@ -465,6 +465,12 @@ class SessionCraftingOrdersV0600Mixin:
                 # to persisted `crafting_orders_v0600` SQLite rows.
                 int(order_profession_row["level"] if order_profession_row else 1),
             )
+            if order_kind == "product":
+                source = CRAFTING_ORDER_NPCS_V0600.get(str(active["npc_id"]), {}).get("source")
+                table = {"cook": COOK_RECIPES, "alchemy": ALCHEMY_RECIPES,
+                         "jewel": JEWELCRAFT_RECIPES, "extended": V03053_CRAFT_RECIPES,
+                         "craft": CRAFT_RECIPES}.get(source, {})
+                order_content_level = product_order_content_level(item_id, table, order_content_level)
             await self.grant_profession_reward_xp(
                 order_profession,
                 int(active["reward_profession_xp"]),

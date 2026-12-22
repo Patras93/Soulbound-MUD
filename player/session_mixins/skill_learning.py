@@ -8,6 +8,7 @@ from systems.runtime_activation import enabled as _sb107_runtime_enabled
 import math
 import random
 import time
+from systems.gameplay_balance_v11718 import recovery_skill
 from core.bootstrap_economy_professions import SOUL_MILESTONE_TIERS, SOUL_TRIAL_QUEST_IDS
 from core.classes_skills import (
     CLASSES, CLASS_SKILLS, NATURAL_SKILL_INTENTS, ROOMS, effective_skill_mana_cost,
@@ -453,7 +454,8 @@ class SessionSkillLearningMixin:
                     else:
                         cost = self.training_cost_text(final_cost)
 
-                    mana = effective_skill_mana_cost(skill, class_name)
+                    mana = (self.combat_skill_payment_v11720(skill, class_name) if recovery_skill(skill)
+                            else effective_skill_mana_cost(skill, class_name))
                     mana_text = f" Mana {mana}." if mana else ""
                     await self.send(
                         f"{number}. {skill['name']}. Biegłość {skill['unlock']}. "
@@ -580,7 +582,8 @@ class SessionSkillLearningMixin:
                             f"w lokacji {teacher_room}"
                         )
 
-                    mana_cost = effective_skill_mana_cost(skill, class_name)
+                    mana_cost = (self.combat_skill_payment_v11720(skill, class_name) if recovery_skill(skill)
+                                 else effective_skill_mana_cost(skill, class_name))
                     mana = f", Mana {mana_cost}" if mana_cost else ""
                     if skill.get("mechanic_cooldown"):
                         effective_cd = self.effective_skill_cooldown(skill, skill_level)

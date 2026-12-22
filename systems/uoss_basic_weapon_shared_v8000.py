@@ -73,6 +73,9 @@ def weapon_after_hit(actor, mob, damage, traits, mastery, *, disabled=False):
     from world.uoss_superboss_runtime import superboss_healing_blocked_v11179
     import random
 
+    # The hit series stops on death, so negative HP is precisely its overkill.
+    # Measure before Echo, which has never contributed to recovery.
+    inflicted = 0 if disabled else max(0, int(damage) + min(0, int(mob.hp)))
     echo=0
     if not disabled and mob.hp>0 and mastery['echo_chance']>0 and random.random()<mastery['echo_chance']:
         echo=max(1,int(round(damage*mastery['echo_damage_percent']/100.0)))
@@ -94,8 +97,8 @@ def weapon_after_hit(actor, mob, damage, traits, mastery, *, disabled=False):
     maxhp=actor.max_hp() if callable(getattr(actor,'max_hp',None)) else 0
     hp=int(getattr(actor,'current_hp',0) or 0)
     heal=0
-    if life>0 and hp<maxhp and not superboss_healing_blocked_v11179(actor):
-        heal=min(maxhp-hp,bounded_restore(maxhp,max(1,int(round(damage*life/100.0))),WEAPON_RECOVERY_PERCENT))
+    if inflicted>0 and life>0 and hp<maxhp and not superboss_healing_blocked_v11179(actor):
+        heal=min(maxhp-hp,bounded_restore(maxhp,max(1,int(round(inflicted*life/100.0))),WEAPON_RECOVERY_PERCENT))
         if heal>0:
             actor.current_hp+=heal
             actor._recap52_heal=int(getattr(actor,'_recap52_heal',0) or 0)+heal
@@ -105,7 +108,7 @@ def weapon_after_hit(actor, mob, damage, traits, mastery, *, disabled=False):
     maxmp=actor.max_mana() if callable(getattr(actor,'max_mana',None)) else 0
     mana=int(getattr(actor,'current_mana',0) or 0)
     mp=0
-    if mp_pct>0 and mana<maxmp:
-        mp=min(maxmp-mana,bounded_restore(maxmp,max(1,int(round(damage*mp_pct/100.0))),WEAPON_RECOVERY_PERCENT))
+    if inflicted>0 and mp_pct>0 and mana<maxmp:
+        mp=min(maxmp-mana,bounded_restore(maxmp,max(1,int(round(inflicted*mp_pct/100.0))),WEAPON_RECOVERY_PERCENT))
         if mp>0:actor.current_mana+=mp
     return echo,heal,mp

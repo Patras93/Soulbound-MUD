@@ -137,20 +137,15 @@ class SessionQuestTurninMixin:
                 npc_id = target or required or source
                 npc = NPCS.get(npc_id, {})
                 return bool(npc and npc.get("room") == room), npc.get("name", npc_id)
+            from systems.current_catalog_lookup_v11690 import quest_npc_index
+            names, links, rooms = quest_npc_index(NPCS, self.normalize_description_query)
             if kind == "talk_class_teacher":
-                return any(npc.get("room") == room and npc.get("teacher_class") == self.character.class_name
-                           for npc in NPCS.values()), "Nauczyciel klasy"
+                return any(npc.get("teacher_class") == self.character.class_name
+                           for npc in rooms.get(room, ())), "Nauczyciel klasy"
             giver = str(quest.get("giver") or "")
             norm = self.normalize_description_query(giver)
-            named = []
-            linked = []
-            for npc in NPCS.values():
-                if norm and self.normalize_description_query(str(npc.get("name") or "")) == norm:
-                    named.append(npc)
-                if (npc.get("quest") == quest_id
-                        or quest_id in (npc.get("quest_chain") or ())
-                        or quest_id in (npc.get("specialist_quests") or ())):
-                    linked.append(npc)
+            named = names.get(norm, ())
+            linked = links.get(quest_id, ())
             # An explicit quest assignment disambiguates NPCs with the same name.
             both = [npc for npc in named if npc in linked]
             receivers = both or named or linked
@@ -279,11 +274,9 @@ class SessionQuestTurninMixin:
                 )
                 return
 
-            local_npcs = [
-                npc
-                for npc in NPCS.values()
-                if npc["room"] == self.character.room_id
-            ]
+            from systems.current_catalog_lookup_v11690 import quest_npc_index
+            _, _, rooms = quest_npc_index(NPCS, self.normalize_description_query)
+            local_npcs = rooms.get(self.character.room_id, ())
             if not local_npcs:
                 await self.send(
                     "Nie ma tutaj NPC, któremu można oddać zadanie."

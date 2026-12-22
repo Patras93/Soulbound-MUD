@@ -380,6 +380,14 @@ def main():
         # fixture mandatory without bootstrapping a second heavyweight world.
         from validation.current_use_latency_v11716_regression import run as use_latency_test
         assert use_latency_test() == 22
+        from validation.current_performance_v11719_regression import run_auto_eq
+        assert run_auto_eq() == 13
+        from validation.current_whole_balance_v11720_regression import run_runtime
+        run_runtime()
+        # v117.00.21: exercise the full historical HELP dispatcher with the
+        # shared MP API already loaded, before the independent full audit.
+        from validation.v1111_skill_help_dispatch import run_regression as help_dispatch_test
+        assert help_dispatch_test() == 761
         print('CURRENT-ONLY RUNTIME PASS: 38 klas, 38 ras, 15157 questow (15136 + 21 sezonowych), '
               '5 tabel SQLite, 8 narzędzi/8 wyrobów, 38 pul zadań gildyjnych, 38 unikalnych profili EQ; '
               f'{round(time.monotonic()-t,2)} sek. 127.0.0.1 tylko test',flush=True)

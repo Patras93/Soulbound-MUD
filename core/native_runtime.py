@@ -42,14 +42,22 @@ def load_native_runtime(root: Path, namespace: MutableMapping[str,object])->dict
     trace=os.environ.get('SOULBOUND_BOOT_TRACE','').strip().lower() in ('1','true','yes','on')
     full_audit=os.environ.get('SOULBOUND_FULL_AUDIT','').strip().lower() in ('1','true','yes','on')
     started=time.monotonic()
+    import_seconds=initializer_seconds=source_index_seconds=0.0
+    import_costs=[]
     published={};source_index={};method_index={};module_index={};owners={};method_owners={}
     for relative in active_modules:
         name=module_name_for_path(relative)
         if trace:print('[CURRENT BOOT] START '+relative,flush=True)
+        phase_started=time.monotonic()
         module=importlib.import_module(name)
+        import_elapsed=time.monotonic()-phase_started
+        import_seconds+=import_elapsed
+        import_costs.append((import_elapsed,relative))
         initializer = RUNTIME_INITIALIZERS.get(relative)
         if initializer is not None:
+            phase_started=time.monotonic()
             getattr(module, initializer)()
+            initializer_seconds+=time.monotonic()-phase_started
         # Normal imports use the one canonical module instance even when a
         # dependency was imported earlier by another owner.
         if Path(module.__file__).resolve()!=(root/relative).resolve():
@@ -58,7 +66,9 @@ def load_native_runtime(root: Path, namespace: MutableMapping[str,object])->dict
         absent=[key for key in exports if not hasattr(module,key)]
         if absent:raise RuntimeError(f'Missing declared exports in {name}: {absent}')
         for key in exports:published[key]=getattr(module,key)
+        phase_started=time.monotonic()
         definitions,methods,_=_source_definition_index((root/relative).read_text('utf-8-sig'),str(root/relative))
+        source_index_seconds+=time.monotonic()-phase_started
         for symbol in definitions:
             owners.setdefault(symbol,[]).append(relative)
             source_index[symbol]={'file':relative,'module':name}
@@ -88,5 +98,7 @@ def load_native_runtime(root: Path, namespace: MutableMapping[str,object])->dict
     published.update(RUNTIME_SYMBOL_SOURCE_INDEX=source_index,RUNTIME_METHOD_SOURCE_INDEX=method_index,
                      RUNTIME_NATIVE_MODULE_INDEX=module_index,RUNTIME_ARCHITECTURE_STATE=state)
     namespace.update(published)
+    print(f'[PERF BOOT v11719] native_runtime={time.monotonic()-started:.3f}s; imports={import_seconds:.3f}s; initializers={initializer_seconds:.3f}s; source_index={source_index_seconds:.3f}s',flush=True)
+    print('[PERF BOOT v11719] slow_imports=' + '; '.join(f'{name}={elapsed:.3f}s' for elapsed,name in sorted(import_costs,reverse=True)[:5]),flush=True)
     if trace:print(f'[CURRENT BOOT] {len(active_modules)} explicit modules ({time.monotonic()-started:.3f}s)',flush=True)
     return state

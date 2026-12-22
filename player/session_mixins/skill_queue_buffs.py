@@ -7,6 +7,7 @@ import re
 import time
 from player.session_mixins.equipment_stats import class_type_for_name
 from core.classes_skills import effective_skill_mana_cost, MEC_PROTOCOL_SKILLS_V11155
+from systems.gameplay_balance_v11718 import recovery_skill
 from player.session_mixins.shops_teachers import CHARACTER_MAX_LEVEL
 from player.session_mixins.skill_learning import CLASS_SKILLS, SKILL_MAX_LEVEL
 
@@ -930,7 +931,9 @@ class SessionSkillQueueBuffsMixin:
                 if self.skill_cooldown_ready_at_v0364(skill) > time.time():
                     return False
             skill_class = self.skill_class_name(skill)
-            if effective_skill_mana_cost(skill, skill_class) > self.current_mana:
+            cost = (self.combat_skill_payment_v11720(skill, skill_class) if recovery_skill(skill)
+                    else effective_skill_mana_cost(skill, skill_class))
+            if cost > self.current_mana:
                 return False
 
             kind = skill.get("kind")

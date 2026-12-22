@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+from core.economy_curve import ECONOMY_MAX_STAGE
 from core.bootstrap_economy_professions import (
     legacy_currency_to_coins,
 )
@@ -122,7 +123,7 @@ def v1124_quest_stage(quest) -> int:
             if isinstance(row, dict):
                 stage = max(stage, _v1124_numeric_stage(row))
 
-    return max(1, min(V1124_ECONOMY_MAX_STAGE, int(stage or 1)))
+    return max(1, min(ECONOMY_MAX_STAGE, int(stage or 1)))
 
 
 def v1124_quest_income_target(quest) -> int:

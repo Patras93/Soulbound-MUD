@@ -206,6 +206,75 @@ def _candidate_links(rooms, left, right, seed, role_cache=None):
     return candidates
 
 
+def _best_component_link(rooms, left, right, seed, roles):
+    """Same maximum tuple as _candidate_links, without sorting discarded links."""
+    right_by_dir = {d: [b for b in right if _free(rooms[b], d)]
+                    for d in GENERATED_DIRS}
+    role_pairs = {(a, b): _role_compat(a, b)
+                  for a in set(roles.values()) for b in set(roles.values())}
+    best = None
+    best_role = -1
+    for a, da in _component_slots(rooms, left):
+        db = OPPOSITE[da]
+        a_role = roles[a]
+        for b in right_by_dir[db]:
+            compat = role_pairs[a_role, roles[b]]
+            # Role bands never overlap: a lower role score cannot win, even
+            # with the largest possible deterministic hash.
+            if compat < best_role:
+                continue
+            candidate = (compat * 10.0 + _unit(f"{seed}:link:{a}:{da}:{b}"),
+                         a, da, b, db)
+            if best is None or candidate > best:
+                best = candidate
+                best_role = compat
+    return best
+
+
+def _add_semantic_loops(rooms, ids, seed, roles, loop_target):
+    """Exactly the original descending candidate order, by disjoint score bands.
+
+    Snapshot candidate eligibility before adding any loops, matching the old
+    algorithm even when a pair receives more than one edge. Skip unused bands
+    and avoid allocating/hashing candidates when a trial permits zero loops.
+    """
+    if loop_target <= 0:
+        return 0
+    ordered = sorted(ids)
+    exits = {a: rooms[a].get("exits", {}) for a in ordered}
+    neighbors = {a: frozenset(exits[a].values()) for a in ordered}
+    free = {a: tuple(d for d in GENERATED_DIRS if d not in exits[a]) for a in ordered}
+    free_sets = {a: frozenset(dirs) for a, dirs in free.items()}
+    active_roles = set(roles.values())
+    role_pairs = {(a, b): _role_compat(a, b) for a in active_roles for b in active_roles}
+    # Group by actual pair-role; no per-direction role function call.
+    buckets = defaultdict(list)
+    for i, a in enumerate(ordered):
+        if not free[a]:
+            continue
+        a_role = roles[a]
+        for b in ordered[i + 1:]:
+            if free[b] and b not in neighbors[a]:
+                buckets[role_pairs[a_role, roles[b]]].append((a, b))
+    loops = 0
+    for compat in sorted(buckets, reverse=True):
+        candidates = []
+        base = compat * 10.0
+        for a, b in buckets.pop(compat):
+            free_b = free_sets[b]
+            for da in free[a]:
+                db = OPPOSITE[da]
+                if db in free_b:
+                    candidates.append((base + _unit(f"{seed}:loop:{a}:{da}:{b}"),
+                                       a, da, b, db))
+        candidates.sort(reverse=True)
+        for _, a, da, b, db in candidates:
+            if _connect(rooms, a, da, b, db):
+                loops += 1
+                if loops >= loop_target:
+                    return loops
+    return loops
+
 def _choose_root(zone, ids, rooms):
     preferred={
         "Miasto Dusz":"square", "Gildia Dusz":"guild_hall", "Wioska Górska":"mountain_village",
